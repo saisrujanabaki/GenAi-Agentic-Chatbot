@@ -140,3 +140,24 @@ For React refresh to work correctly, your file should only export React componen
 If an incompatible change in exports is found, the module will be invalidated and HMR will propagate. To make it easier to export simple constants alongside your component, the module is only invalidated when their value changes.
 
 You can catch mistakes and get more detailed warning with this [eslint rule](https://github.com/ArnaudBarre/eslint-plugin-react-refresh).
+
+
+
+graph TD;
+    User --> Frontend;
+    subgraph Frontend [ ফ্রন্টএন্ড]
+        A[UI Components]
+        B[State Management]
+    end
+    subgraph Backend [ব্যাকএন্ড]
+         API Gateway]
+        D[Business Logic]
+    end
+    subgraph RAG [RAG System]
+        E[Vector DB]
+        F[LLM Service]
+    end
+    Frontend --> C;
+    C --> D;
+    D --> E;
+    E --> F;
