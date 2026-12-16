@@ -144,20 +144,40 @@ You can catch mistakes and get more detailed warning with this [eslint rule](htt
 
 
 graph TD;
-    User --> Frontend;
-    subgraph Frontend [ ফ্রন্টএন্ড]
-        A[UI Components]
-        B[State Management]
+    User((User)) --> Frontend;
+
+    subgraph Frontend [রিয়েক্ট ফ্রন্টএন্ড]
+        UI[UI Components]
+        State[State Management]
     end
-    subgraph Backend [ব্যাকএন্ড]
-         API Gateway]
-        D[Business Logic]
+
+    subgraph Backend [ব্যাকএন্ড ও এপিআই]
+        API[API Gateway]
+        Auth[Auth Context]
     end
-    subgraph RAG [RAG System]
-        E[Vector DB]
-        F[LLM Service]
+
+    subgraph Security [নিরাপত্তা স্তর]
+        Sec[Server Security]
     end
-    Frontend --> C;
-    C --> D;
-    D --> E;
-    E --> F;
+
+    subgraph Data [ডেটাবেস]
+        DB[PostgreSQL Database]
+    end
+
+    subgraph RAG [এআই ও র‍্যাগ সার্ভিস]
+        Vec[Vector DB]
+        LLM[LLM Service]
+    end
+
+    subgraph Test [টেস্টিং সার্ভিস]
+        Tests[Automated Tests]
+    end
+
+    User --> UI;
+    UI --> API;
+    API --> Auth;
+    API --> Sec;
+    API --> DB;
+    API --> Vec;
+    Vec --> LLM;
+    API --> Tests;
