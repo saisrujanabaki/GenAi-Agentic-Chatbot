@@ -146,30 +146,30 @@ You can catch mistakes and get more detailed warning with this [eslint rule](htt
 graph TD;
     User((User)) --> Frontend;
 
-    subgraph Frontend [রিয়েক্ট ফ্রন্টএন্ড]
+    subgraph Frontend [React Frontend]
         UI[UI Components]
         State[State Management]
     end
 
-    subgraph Backend [ব্যাকএন্ড ও এপিআই]
+    subgraph Backend [Backend & API]
         API[API Gateway]
         Auth[Auth Context]
     end
 
-    subgraph Security [নিরাপত্তা স্তর]
+    subgraph Security [Security]
         Sec[Server Security]
     end
 
-    subgraph Data [ডেটাবেস]
+    subgraph Data [Database]
         DB[PostgreSQL Database]
     end
 
-    subgraph RAG [এআই ও র‍্যাগ সার্ভিস]
+    subgraph RAG [AI & RAG service]
         Vec[Vector DB]
         LLM[LLM Service]
     end
 
-    subgraph Test [টেস্টিং সার্ভিস]
+    subgraph Test [Testing Service]
         Tests[Automated Tests]
     end
 
