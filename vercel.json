@@ -4,11 +4,7 @@
   "installCommand": "npm install",
   "buildCommand": "npm run build:frontend",
   "outputDirectory": "dist",
-  "functions": {
-    "api/[...path].ts": {
-      "includeFiles": "dist-server/**"
-    }
-  },
+  
   "framework": "vite",
   "cleanUrls": false,
   "routes": [
