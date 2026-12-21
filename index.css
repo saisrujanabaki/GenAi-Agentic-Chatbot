@@ -254,8 +254,19 @@ html.light .to-black {
 
 html.light .brand-logo-frame {
   background-color: #0f172a;
-  padding: 0.25rem 0.625rem;
-  border-radius: 0.5rem;
+  padding: 8px 12px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html.light .brand-logo-frame img {
+  width: auto;
+  height: 36px;
+  max-width: 160px;
+  object-fit: contain;
+  display: block;
 }
 
 html.light .border-gray-800,
