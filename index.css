@@ -610,3 +610,21 @@ html.light .ai-launcher-btn .text-amber-200 {
     transform: none !important;
   }
 }
+
+
+/* Fix AI assistant text visibility in light mode */
+html.light .ai-assistant-glass,
+html.light .ai-assistant-glass-header,
+html.light .ai-assistant-glass-sidebar,
+html.light .ai-assistant-glass-bar,
+html.light .ai-assistant-glass-card {
+  color: #0f172a;
+}
+
+html.light .ai-assistant-glass .text-white,
+html.light .ai-assistant-glass-header .text-white,
+html.light .ai-assistant-glass-sidebar .text-white,
+html.light .ai-assistant-glass-bar .text-white,
+html.light .ai-assistant-glass-card .text-white {
+  color: #0f172a !important;
+}
