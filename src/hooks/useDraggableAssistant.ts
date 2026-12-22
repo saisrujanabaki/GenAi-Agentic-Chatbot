@@ -44,6 +44,8 @@ export interface DraggableAssistant {
   consumeDrag: () => boolean;
   handleKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
   resetPosition: () => void;
+  moveToCenter: () => void;
+  moveToCorner: () => void;
 }
 
 interface Size { width: number; height: number }
@@ -344,17 +346,42 @@ export function useDraggableAssistant({
     syncFromAnchor('size');
     movedRef.current = true;
   }, [anchorStorageKey, elementSize, margin, syncFromAnchor]);
+const moveToCenter = useCallback(() => {
+  const element = elementSize();
+  const viewport = viewportSize();
 
+  if (element.width === 0 || element.height === 0) return;
+
+  const next = clampAssistantPosition(
+    {
+      left: (viewport.width - element.width) / 2,
+      top: (viewport.height - element.height) / 2
+    },
+    viewport,
+    element,
+    ASSISTANT_MIN_MARGIN
+  );
+
+  applyPosition(next);
+  commitAnchor(anchorFromTopLeft(next, element));
+  movedRef.current = true;
+}, [applyPosition, commitAnchor, elementSize]);
+
+const moveToCorner = useCallback(() => {
+  resetPosition();
+}, [resetPosition]);
   return {
-    containerRef,
-    style: position
-      ? { left: `${position.left}px`, top: `${position.top}px` }
-      : { right: `${margin}px`, bottom: `${margin}px` },
-    isDragging,
-    position,
-    startDrag,
-    consumeDrag,
-    handleKeyDown,
-    resetPosition
-  };
+  containerRef,
+  style: position
+    ? { left: `${position.left}px`, top: `${position.top}px` }
+    : { right: `${margin}px`, bottom: `${margin}px` },
+  isDragging,
+  position,
+  startDrag,
+  consumeDrag,
+  handleKeyDown,
+  resetPosition,
+  moveToCenter,
+  moveToCorner
+};
 }

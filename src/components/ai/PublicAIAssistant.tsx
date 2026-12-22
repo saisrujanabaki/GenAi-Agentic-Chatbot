@@ -6,7 +6,6 @@ import {
   BookOpen,
   AlertCircle,
   ShieldCheck,
-  RotateCcw,
   ExternalLink,
   Cpu,
   Copy,
@@ -120,21 +119,6 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
       conversation.scrollTo({ top: conversation.scrollHeight, behavior: 'smooth' });
     }
   }, [messages, isTyping, isOpen]);
-
-  const handleReset = () => {
-    abortControllerRef.current?.abort();
-    cancelReveal();
-    setIsTyping(false);
-    setMessages([
-      {
-        id: `welcome-${Date.now()}`,
-        sender: 'assistant',
-        text: 'New conversation started! How can I assist you with your career, learning, or UpToSkills programs today?',
-        timestamp: 'Just now'
-      }
-    ]);
-    setInput('');
-  };
 
   const handleStop = () => {
     abortControllerRef.current?.abort();
@@ -356,35 +340,36 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={drag.resetPosition}
-                title="Reset assistant position"
-                aria-label="Reset assistant position"
-                className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
-              >
-                <LocateFixed className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={handleReset}
-                title="Start new conversation"
-                aria-label="Start new conversation"
-                className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
-                aria-label="Close AI Assistant"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
+  <button
+    type="button"
+    onClick={drag.moveToCenter}
+    title="Move assistant to center"
+    aria-label="Move assistant to center"
+    className="px-2 py-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors text-xs font-medium"
+  >
+    Center
+  </button>
 
+  <button
+    type="button"
+    onClick={drag.moveToCorner}
+    title="Move assistant to corner"
+    aria-label="Move assistant to corner"
+    className="px-2 py-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors text-xs font-medium"
+  >
+    Corner
+  </button>
+
+  <button
+    type="button"
+    onClick={() => setIsOpen(false)}
+    className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
+    aria-label="Close AI Assistant"
+  >
+    <X className="w-5 h-5" />
+  </button>
+</div>
+</div>
           <div
             ref={conversationRef}
             role="log"

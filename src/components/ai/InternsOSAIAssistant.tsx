@@ -6,7 +6,6 @@ import {
   BookOpen,
   AlertCircle,
   ShieldAlert,
-  RotateCcw,
   ExternalLink,
   Copy,
   Check,
@@ -14,7 +13,6 @@ import {
   RefreshCw,
   Cpu,
   GripVertical,
-  LocateFixed
 } from 'lucide-react';
 import type { RagResponse, ConversationMessage } from '../../types';
 import { BrandLogo } from '../common/BrandLogo';
@@ -121,21 +119,6 @@ export const InternsOSAIAssistant: React.FC = () => {
     }
   }, [messages, isTyping, isOpen]);
 
-  const handleReset = () => {
-    abortControllerRef.current?.abort();
-    cancelReveal();
-    setIsTyping(false);
-    setMessages([
-      {
-        id: `welcome-${Date.now()}`,
-        sender: 'assistant',
-        text: 'New session started! What cohort task, meeting, or policy question can I help you with?',
-        timestamp: 'Just now'
-      }
-    ]);
-    setInput('');
-  };
-
   const handleStop = () => {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
@@ -202,7 +185,6 @@ export const InternsOSAIAssistant: React.FC = () => {
   const submitQuery = async (queryText: string) => {
     const query = queryText.trim();
     if (!query || isTyping) return;
-
     const userMsg: Message = {
       id: String(Date.now()),
       sender: 'user',
@@ -338,36 +320,37 @@ export const InternsOSAIAssistant: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={drag.resetPosition}
-                title="Reset assistant position"
-                aria-label="Reset assistant position"
-                className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
-              >
-                <LocateFixed className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={handleReset}
-                title="Start new conversation"
-                aria-label="Start new conversation"
-                className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
-                aria-label="Close Assistant"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
+           <div className="flex items-center gap-1 shrink-0">
+  <button
+    type="button"
+    onClick={drag.moveToCenter}
+    title="Move assistant to center"
+    aria-label="Move assistant to center"
+    className="px-2 py-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors text-xs font-medium"
+  >
+    Center
+  </button>
 
+  <button
+    type="button"
+    onClick={drag.moveToCorner}
+    title="Move assistant to corner"
+    aria-label="Move assistant to corner"
+    className="px-2 py-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors text-xs font-medium"
+  >
+    Corner
+  </button>
+
+  <button
+    type="button"
+    onClick={() => setIsOpen(false)}
+    className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
+    aria-label="Close Assistant"
+  >
+    <X className="w-5 h-5" />
+  </button>
+</div>
+</div>
           <div
             ref={conversationRef}
             role="log"

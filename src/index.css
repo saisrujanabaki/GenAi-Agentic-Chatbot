@@ -232,8 +232,19 @@ html.light .to-black {
 
 html.light .brand-logo-frame {
   background-color: #0f172a;
-  padding: 0.25rem 0.625rem;
-  border-radius: 0.5rem;
+  padding: 8px 12px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html.light .brand-logo-frame img {
+  width: auto;
+  height: 36px;
+  max-width: 160px;
+  object-fit: contain;
+  display: block;
 }
 
 html.light .border-gray-800,
@@ -458,4 +469,22 @@ html.light .bg-blue-950\/80 {
     animation: none;
     opacity: 0.75;
   }
+}
+/* Fix AI assistant text visibility in light mode */
+html.light .bg-\[\#1f2937\] .text-white,
+html.light .bg-\[\#111827\] .text-white,
+html.light .bg-\[\#111827\]\/80 .text-white {
+  color: #0f172a !important;
+}
+
+html.light .bg-\[\#1f2937\] .text-gray-200,
+html.light .bg-\[\#1f2937\] .text-gray-300,
+html.light .bg-\[\#111827\] .text-gray-200,
+html.light .bg-\[\#111827\]\/80 .text-gray-200 {
+  color: #334155 !important;
+}
+
+html.light .bg-\[\#1f2937\] input,
+html.light .bg-\[\#1f2937\] textarea {
+  color: #0f172a !important;
 }
