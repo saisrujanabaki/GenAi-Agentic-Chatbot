@@ -12,7 +12,6 @@ import {
   Square,
   RefreshCw,
   Cpu,
-  GripVertical,
 } from 'lucide-react';
 import type { RagResponse, ConversationMessage } from '../../types';
 import { BrandLogo } from '../common/BrandLogo';
@@ -281,7 +280,6 @@ export const InternsOSAIAssistant: React.FC = () => {
           style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'none' }}
           aria-label="Open Interns OS Workflow Assistant (drag to reposition)"
         >
-          <GripVertical className="w-4 h-4 text-white/80" aria-hidden="true" />
           <Bot className="w-5 h-5 text-white" aria-hidden="true" />
           <span className="text-sm">Interns OS Helper</span>
           <span className="w-2 h-2 rounded-full bg-emerald-400"></span>

@@ -12,7 +12,6 @@ import {
   Check,
   Square,
   RefreshCw,
-  GripVertical,
   LocateFixed
 } from 'lucide-react';
 import { aiProvider } from '../../services/aiProvider';
@@ -300,7 +299,6 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
           style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'none' }}
           aria-label="Open UpToSkills AI Assistant (drag to reposition)"
         >
-          <GripVertical className="w-4 h-4 text-white/80" aria-hidden="true" />
           <Bot className="w-5 h-5 text-white" aria-hidden="true" />
           <span className="text-sm">AI Assistant</span>
           <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
