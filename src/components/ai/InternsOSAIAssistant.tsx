@@ -295,7 +295,13 @@ export const InternsOSAIAssistant: React.FC = () => {
           className="w-[calc(100vw-1rem)] sm:w-[440px] max-w-[min(440px,calc(100vw-1rem))] h-[min(560px,calc(100dvh-5.5rem))] rounded-2xl bg-[#1f2937] border border-gray-700 shadow-2xl flex flex-col overflow-hidden"
           style={{ transform: `translate(${panelOffsetX}px, ${panelOffsetY}px)` }}
         >
-          <div className="bg-gradient-to-r from-orange-950 via-gray-900 to-[#1f2937] p-3.5 sm:p-4 border-b border-gray-700 flex items-center justify-between gap-2">
+          <div
+  onPointerDown={(e) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    drag.startDrag(e);
+  }}
+  className="bg-gradient-to-r from-gray-900 via-orange-950/60 to-gray-900 p-3.5 sm:p-4 border-b border-gray-700 flex items-center justify-between gap-2 cursor-move select-none"
+>
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
@@ -305,7 +311,6 @@ export const InternsOSAIAssistant: React.FC = () => {
                 title="Drag to move; arrow keys to reposition; Home resets"
                 className={`p-1.5 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors touch-none select-none ${drag.isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
               >
-                <GripVertical className="w-4 h-4" aria-hidden="true" />
               </button>
               <BrandLogo className="w-[96px] shrink-0 rounded" />
               <div className="min-w-0">
