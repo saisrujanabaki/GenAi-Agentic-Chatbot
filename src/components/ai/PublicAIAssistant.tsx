@@ -12,7 +12,12 @@ import {
   Check,
   Square,
   RefreshCw,
-  LocateFixed
+  LocateFixed,
+  History,
+  MessageSquare,
+  Plus,
+  ThumbsUp,
+  ThumbsDown
 } from 'lucide-react';
 import { aiProvider } from '../../services/aiProvider';
 import { useDraggableAssistant } from '../../hooks/useDraggableAssistant';
@@ -33,20 +38,78 @@ interface Message {
   timestamp: string;
   failedPrompt?: string;
 }
-
+interface ChatSession {
+  id: string;
+  title: string;
+  updatedAt: string;
+  messages: Message[];
+}
 export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initiallyOpen = false }) => {
   const [isOpen, setIsOpen] = useState(initiallyOpen);
   const [input, setInput] = useState('');
+  const [chatHistory, setChatHistory] = useState<ChatSession[]>(() => {
+  try {
+    const saved = localStorage.getItem('public-ai-chat-history');
+    return saved ? JSON.parse(saved) as ChatSession[] : [];
+  } catch {
+    return [];
+  }
+});
+
+const [showHistory, setShowHistory] = useState(false);
+const openChatFromHistory = (chat: ChatSession) => {
+  handleStop();
+  activeChatIdRef.current = chat.id;
+  setMessages(chat.messages);
+  setShowHistory(false);
+};
+const activeChatIdRef = useRef<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 'welcome',
       sender: 'assistant',
-      text: "Hello! I am your UpToSkills AI Assistant.\n\nI can help you with:\n- **Technical concepts:** Python, AI/ML, Cloud, Web Development\n- **Career preparation:** Interview tips, ATS resume guidance, professional emails\n- **UpToSkills programs:** Virtual internships, Skill Leagues, and AI career tools\n\nHow can I help you today?",
+      text: "👋 Hello! Welcome to UpToSkills AI Assistant!\n\nI'm here to help you learn, grow, and prepare for your career.\n\n✨ **What I can help you with:**\n\n💻 **Technical Learning**\nPython, AI/ML, Cloud and Web Development.\n\n🎯 **Career Preparation**\nInterview preparation, resume tips and professional emails.\n\n🚀 **UpToSkills Programs**\nInternships, Skill Leagues and AI career tools.\n\nWhat would you like to explore today?",
       timestamp: 'Just now'
     }
   ]);
+  useEffect(() => {
+  if (messages.length <= 1) return;
+
+  const sessionId = activeChatIdRef.current ?? `chat-${Date.now()}`;
+  activeChatIdRef.current = sessionId;
+
+  setChatHistory((previous) => {
+    const firstUserMessage = messages.find(
+      (message) => message.sender === 'user'
+    );
+
+    const session: ChatSession = {
+      id: sessionId,
+      title: firstUserMessage?.text.slice(0, 40) || 'New conversation',
+      updatedAt: new Date().toISOString(),
+      messages,
+    };
+
+    const updatedHistory = [
+      session,
+      ...previous.filter((chat) => chat.id !== sessionId),
+    ].slice(0, 20);
+
+    try {
+      localStorage.setItem(
+        'public-ai-chat-history',
+        JSON.stringify(updatedHistory)
+      );
+    } catch (error) {
+      console.error('Unable to save chat history:', error);
+    }
+
+    return updatedHistory;
+  });
+}, [messages]);
   const [isTyping, setIsTyping] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Record<string, 'up' | 'down'>>({});
   const [providerStatus, setProviderStatus] = useState(() => aiProvider.getStatus());
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
@@ -264,8 +327,7 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
     e.preventDefault();
     await submitQuery(input);
   };
-
-  const panelWidth = Math.min(430, viewport.width - 16);
+  const panelWidth = Math.min(520, viewport.width - 16);
   const panelHeight = Math.min(560, viewport.height - 88);
   const panelMargin = 8;
   let baseLeft = 0;
@@ -309,7 +371,7 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
         <div
           role="dialog"
           aria-label="UpToSkills AI Assistant"
-          className="w-[calc(100vw-1rem)] sm:w-[430px] max-w-[min(430px,calc(100vw-1rem))] h-[min(560px,calc(100dvh-5.5rem))] rounded-2xl bg-[#1f2937] border border-gray-700 shadow-2xl flex flex-col overflow-hidden"
+          className="w-[calc(100vw-1rem)] sm:w-[520px] max-w-[min(520px,calc(100vw-1rem))] h-[min(560px,calc(100dvh-5.5rem))] rounded-2xl bg-[#1f2937] border border-gray-700 shadow-2xl flex flex-col overflow-hidden"
           style={{ transform: `translate(${panelOffsetX}px, ${panelOffsetY}px)` }}
         >
           <div
@@ -317,7 +379,7 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
     if ((e.target as HTMLElement).closest('button')) return;
     drag.startDrag(e);
   }}
-  className="bg-gradient-to-r from-gray-900 via-blue-950/60 to-gray-900 p-3.5 sm:p-4 border-b border-gray-700 flex items-center justify-between gap-2 cursor-move select-none"
+  className="bg-gradient-to-r from-slate-950 via-blue-900/80 to-indigo-950 p-4 sm:p-5 border-b border-blue-500/20 flex items-center justify-between gap-3 cursor-move select-none shadow-lg shadow-blue-950/20"
 >
             <div className="flex items-center gap-2.5 min-w-0">
               <button
@@ -343,6 +405,30 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
+  <button
+    type="button"
+    onClick={() => setShowHistory(prev => !prev)}
+    title="Chat History"
+    aria-label="Chat History"
+    className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800"
+  >
+    <History className="w-4 h-4" />
+  </button>
+<button
+  type="button"
+  onClick={() => {
+    handleStop();
+    activeChatIdRef.current = null;
+    setMessages([messages[0]]);
+    setInput('');
+    setShowHistory(false);
+  }}
+  title="New Chat"
+  aria-label="New Chat"
+  className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800"
+>
+  <Plus className="w-4 h-4" />
+</button>
   <button
     type="button"
     onClick={drag.moveToCenter}
@@ -373,6 +459,41 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
   </button>
 </div>
 </div>
+{showHistory ? (
+  <div className="flex-1 overflow-y-auto p-4 bg-[#111827]/80">
+    <div className="flex items-center justify-between mb-4">
+      <h3 className="text-white font-bold">Chat History</h3>
+      <button
+        type="button"
+        onClick={() => setShowHistory(false)}
+        className="text-blue-400 text-sm hover:text-blue-300"
+      >
+        Back to chat
+      </button>
+    </div>
+
+    {chatHistory.length === 0 ? (
+      <p className="text-gray-400 text-sm">No saved conversations yet.</p>
+    ) : (
+      chatHistory.map(chat => (
+        <button
+          key={chat.id}
+          type="button"
+          onClick={() => openChatFromHistory(chat)}
+          className="w-full text-left p-3 mb-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-white"
+        >
+          <div className="flex items-center gap-2">
+            <MessageSquare className="w-4 h-4 text-blue-400" />
+            <span className="text-sm font-medium">{chat.title}</span>
+          </div>
+          <p className="text-xs text-gray-400 mt-1">
+            {new Date(chat.updatedAt).toLocaleString()}
+          </p>
+        </button>
+      ))
+    )}
+  </div>
+) : (
           <div
             ref={conversationRef}
             role="log"
@@ -386,11 +507,11 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
                 className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'} ai-message-in`}
               >
                 <div
-                  className={`max-w-[90%] rounded-2xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm leading-relaxed ${
-                    msg.sender === 'user'
-                      ? 'bg-blue-600 text-white rounded-br-none shadow-md'
-                      : 'bg-[#1e293b] text-gray-200 border border-gray-700/80 rounded-bl-none shadow-md'
-                  }`}
+                  className={`max-w-[90%] rounded-2xl px-4 sm:px-5 py-3 text-xs sm:text-sm leading-relaxed transition-all duration-200 ${
+  msg.sender === 'user'
+    ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-br-sm shadow-lg shadow-blue-950/20'
+    : 'bg-gradient-to-br from-[#243247] to-[#1e293b] text-gray-100 border border-slate-600/50 rounded-bl-sm shadow-lg shadow-black/10'
+}`}
                 >
                   <SafeMarkdownRenderer content={msg.revealedText ?? msg.text} />
 
@@ -410,6 +531,7 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
                             <RefreshCw className="w-3 h-3" aria-hidden="true" />
                             <span>Retry</span>
                           </button>
+                          
                         )}
                         {msg.isRevealing && (
                           <button
@@ -429,14 +551,32 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
                           </button>
                         )}
                         <button
-                          type="button"
-                          onClick={() => handleCopyMessage(msg.id, msg.text)}
-                          aria-label="Copy response text"
-                          className="inline-flex items-center gap-1 text-gray-300 hover:text-white"
-                        >
-                          {copiedId === msg.id ? <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" /> : <Copy className="w-3 h-3" aria-hidden="true" />}
-                          <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
-                        </button>
+  type="button"
+  onClick={() => handleCopyMessage(msg.id, msg.text)}
+  aria-label="Copy response text"
+  className="inline-flex items-center gap-1 text-gray-300 hover:text-white"
+>
+  {copiedId === msg.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+  <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
+</button>
+
+<button
+  type="button"
+  onClick={() => setFeedback(prev => ({ ...prev, [msg.id]: 'up' }))}
+  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border ${feedback[msg.id] === 'up' ? 'text-green-400 border-green-500' : 'text-gray-300 border-gray-600 hover:text-green-400'}`}
+>
+  <ThumbsUp className="w-4 h-4" />
+  <span>Like</span>
+</button>
+
+<button
+  type="button"
+  onClick={() => setFeedback(prev => ({ ...prev, [msg.id]: 'down' }))}
+  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border ${feedback[msg.id] === 'down' ? 'text-red-400 border-red-500' : 'text-gray-300 border-gray-600 hover:text-red-400'}`}
+>
+  <ThumbsDown className="w-4 h-4" />
+  <span>Dislike</span>
+</button>
                       </div>
                     </div>
                   )}
@@ -502,36 +642,36 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
             )}
             <div ref={messagesEndRef} />
           </div>
-
+)}
           <div className="px-3 py-2 bg-gray-900/90 border-t border-gray-800 flex flex-wrap items-center gap-1.5 text-[11px]">
+           <button
+  type="button"
+  onClick={() => { setInput('What is UpToSkills?'); inputRef.current?.focus(); }}
+  className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
+>
+  What is UpToSkills?
+</button>
             <button
-              type="button"
-              onClick={() => { setInput('What is UpToSkills?'); inputRef.current?.focus(); }}
-              className="px-2.5 py-1 rounded-full bg-gray-800 text-gray-200 hover:text-white border border-gray-700 whitespace-nowrap transition-colors"
-            >
-              What is UpToSkills?
-            </button>
+  type="button"
+  onClick={() => { setInput('How can I find internship opportunities?'); inputRef.current?.focus(); }}
+  className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
+>
+  Internships
+</button>
             <button
-              type="button"
-              onClick={() => { setInput('How can I find internship opportunities?'); inputRef.current?.focus(); }}
-              className="px-2.5 py-1 rounded-full bg-gray-800 text-gray-200 hover:text-white border border-gray-700 whitespace-nowrap transition-colors"
-            >
-              Internships
-            </button>
+  type="button"
+  onClick={() => { setInput('What learning resources are available?'); inputRef.current?.focus(); }}
+  className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
+>
+  Learning Resources
+</button>
             <button
-              type="button"
-              onClick={() => { setInput('What learning resources are available?'); inputRef.current?.focus(); }}
-              className="px-2.5 py-1 rounded-full bg-gray-800 text-gray-200 hover:text-white border border-gray-700 whitespace-nowrap transition-colors"
-            >
-              Learning Resources
-            </button>
-            <button
-              type="button"
-              onClick={() => { setInput('How do I access my dashboard?'); inputRef.current?.focus(); }}
-              className="px-2.5 py-1 rounded-full bg-gray-800 text-gray-200 hover:text-white border border-gray-700 whitespace-nowrap transition-colors"
-            >
-              Dashboard
-            </button>
+  type="button"
+  onClick={() => { setInput('How do I access my dashboard?'); inputRef.current?.focus(); }}
+  className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
+>
+  Dashboard
+</button>
           </div>
 
           <form onSubmit={handleSend} className="p-3 bg-[#1f2937] border-t border-gray-700 flex items-center gap-2">
