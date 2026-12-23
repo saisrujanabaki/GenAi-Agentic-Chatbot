@@ -1,4 +1,7 @@
+
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+
+// @ts-ignore - The generated server bundle does not include declaration files.
 import { createServer, postgresService } from '../dist-server/index.mjs';
 
 let server: any;
@@ -29,7 +32,10 @@ export const config = {
   api: { bodyParser: false }
 };
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+export default async function handler(
+  req: VercelRequest,
+  res: VercelResponse
+) {
   await ensureMigrations();
   const serverInstance = getServer();
 
