@@ -95,7 +95,11 @@ export const PublicHeader: React.FC = () => {
           /* Desktop Navigation Links when guest */
           <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-1 xl:gap-2">
             {/* Leagues Dropdown */}
-            <div className="relative" onMouseLeave={closeDropdowns}>
+            <div
+  className="relative"
+  onMouseEnter={() => setActiveDropdown('leagues')}
+  onMouseLeave={closeDropdowns}
+>
               <button
                 type="button"
                 aria-haspopup="true"
@@ -127,7 +131,11 @@ export const PublicHeader: React.FC = () => {
             </div>
 
             {/* Jobs & Internships Dropdown */}
-            <div className="relative" onMouseLeave={closeDropdowns}>
+            <div
+  className="relative"
+  onMouseEnter={() => setActiveDropdown('jobs')}
+  onMouseLeave={closeDropdowns}
+>
               <button
                 onClick={() => setActiveDropdown(activeDropdown === 'jobs' ? null : 'jobs')}
                 className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-md hover:bg-gray-800/30 transition-colors"
@@ -158,7 +166,11 @@ export const PublicHeader: React.FC = () => {
             </div>
 
             {/* Compete Dropdown */}
-            <div className="relative" onMouseLeave={closeDropdowns}>
+            <div
+  className="relative"
+  onMouseEnter={() => setActiveDropdown('compete')}
+  onMouseLeave={closeDropdowns}
+>
               <button
                 onClick={() => setActiveDropdown(activeDropdown === 'compete' ? null : 'compete')}
                 className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-md hover:bg-gray-800/30 transition-colors"
@@ -181,7 +193,11 @@ export const PublicHeader: React.FC = () => {
             </div>
 
             {/* Discover Dropdown */}
-            <div className="relative" onMouseLeave={closeDropdowns}>
+            <div
+  className="relative"
+  onMouseEnter={() => setActiveDropdown('discover')}
+  onMouseLeave={closeDropdowns}
+>
               <button
                 onClick={() => setActiveDropdown(activeDropdown === 'discover' ? null : 'discover')}
                 className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-md hover:bg-gray-800/30 transition-colors"
