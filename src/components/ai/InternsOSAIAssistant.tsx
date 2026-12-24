@@ -19,6 +19,8 @@ import {
   Download,
   ThumbsUp,
   ThumbsDown,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import type { RagResponse, ConversationMessage } from '../../types';
 import { BrandLogo } from '../common/BrandLogo';
@@ -59,7 +61,57 @@ const WELCOME_MESSAGE: Message = {
 export const InternsOSAIAssistant: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
+const [isListening, setIsListening] = useState(false);
+const recognitionRef = useRef<any>(null);
 
+const toggleVoiceInput = () => {
+  if (isListening) {
+    recognitionRef.current?.stop();
+    setIsListening(false);
+    return;
+  }
+
+  const speechWindow = window as typeof window & {
+    SpeechRecognition?: new () => any;
+    webkitSpeechRecognition?: new () => any;
+  };
+
+  const SpeechRecognition =
+    speechWindow.SpeechRecognition ||
+    speechWindow.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    alert('Voice input is not supported. Please use Google Chrome.');
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+  recognition.lang = 'en-IN';
+  recognition.continuous = true;
+  recognition.interimResults = false;
+
+  recognition.onresult = (event: any) => {
+    const transcript = Array.from(event.results)
+      .map((result: any) => result[0]?.transcript || '')
+      .join(' ');
+
+    setInput(transcript);
+  };
+
+  recognition.onend = () => {
+    setIsListening(false);
+    recognitionRef.current = null;
+  };
+
+  recognition.onerror = () => {
+    setIsListening(false);
+    recognitionRef.current = null;
+  };
+
+  recognitionRef.current = recognition;
+  recognition.start();
+  setIsListening(true);
+};
   const [messages, setMessages] = useState<Message[]>([
     WELCOME_MESSAGE,
   ]);
