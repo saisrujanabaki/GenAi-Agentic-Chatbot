@@ -17,7 +17,9 @@ import {
   MessageSquare,
   Plus,
   ThumbsUp,
-  ThumbsDown
+  ThumbsDown,
+  Mic,
+  MicOff
 } from 'lucide-react';
 import { aiProvider } from '../../services/aiProvider';
 import { useDraggableAssistant } from '../../hooks/useDraggableAssistant';
@@ -47,6 +49,57 @@ interface ChatSession {
 export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initiallyOpen = false }) => {
   const [isOpen, setIsOpen] = useState(initiallyOpen);
   const [input, setInput] = useState('');
+  const [isListening, setIsListening] = useState(false);
+const recognitionRef = useRef<any>(null);
+
+const toggleVoiceInput = () => {
+  if (isListening) {
+    recognitionRef.current?.stop();
+    setIsListening(false);
+    return;
+  }
+
+  const speechWindow = window as typeof window & {
+    SpeechRecognition?: new () => any;
+    webkitSpeechRecognition?: new () => any;
+  };
+
+  const SpeechRecognition =
+    speechWindow.SpeechRecognition ||
+    speechWindow.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    alert('Voice input is not supported. Please use Google Chrome.');
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+  recognition.lang = 'en-IN';
+  recognition.continuous = true;
+  recognition.interimResults = false;
+
+  recognition.onresult = (event: any) => {
+    const transcript = Array.from(event.results)
+      .map((result: any) => result[0]?.transcript || '')
+      .join(' ');
+
+    setInput(transcript);
+  };
+
+  recognition.onend = () => {
+    setIsListening(false);
+    recognitionRef.current = null;
+  };
+
+  recognition.onerror = () => {
+    setIsListening(false);
+    recognitionRef.current = null;
+  };
+
+  recognitionRef.current = recognition;
+  recognition.start();
+  setIsListening(true);
+};
   const [chatHistory, setChatHistory] = useState<ChatSession[]>(() => {
   try {
     const saved = localStorage.getItem('public-ai-chat-history');
@@ -674,39 +727,66 @@ const activeChatIdRef = useRef<string | null>(null);
 </button>
           </div>
 
-          <form onSubmit={handleSend} className="p-3 bg-[#1f2937] border-t border-gray-700 flex items-center gap-2">
-            <label htmlFor="public-ai-input" className="sr-only">Ask the UpToSkills AI Assistant</label>
-            <input
-              id="public-ai-input"
-              ref={inputRef}
-              type="text"
-              maxLength={4000}
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              disabled={isTyping}
-              placeholder="Ask anything (Python, AI, internships, resumes)..."
-              className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 disabled:opacity-50"
-            />
-            {isTyping ? (
-              <button
-                type="button"
-                onClick={handleStop}
-                className="p-2 sm:p-2.5 rounded-xl bg-red-600 text-white hover:bg-red-500 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
-                aria-label="Stop response generation"
-              >
-                <Square className="w-4 h-4" />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!input.trim()}
-                className="p-2 sm:p-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
-                aria-label="Send query"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            )}
-          </form>
+         <form
+  onSubmit={handleSend}
+  className="p-3 bg-[#1f2937] border-t border-gray-700 flex items-center gap-2"
+>
+  <label htmlFor="public-ai-input" className="sr-only">
+    Ask the UpToSkills AI Assistant
+  </label>
+
+  <input
+    id="public-ai-input"
+    ref={inputRef}
+    type="text"
+    maxLength={4000}
+    value={input}
+    onChange={e => setInput(e.target.value)}
+    disabled={isTyping}
+    placeholder="Ask anything (Python, AI, internships, resumes)..."
+    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 disabled:opacity-50"
+  />
+
+  <button
+    type="button"
+    onClick={toggleVoiceInput}
+    disabled={isTyping}
+    title={isListening ? 'Stop voice input' : 'Start voice input'}
+    aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
+    aria-pressed={isListening}
+    className={`p-2 sm:p-2.5 rounded-xl text-white transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center ${
+      isListening
+        ? 'bg-red-600 hover:bg-red-500 animate-pulse'
+        : 'bg-gray-700 hover:bg-gray-600'
+    }`}
+  >
+    {isListening ? (
+      <MicOff className="w-4 h-4" />
+    ) : (
+      <Mic className="w-4 h-4" />
+    )}
+  </button>
+
+  {isTyping ? (
+    <button
+      type="button"
+      onClick={handleStop}
+      className="p-2 sm:p-2.5 rounded-xl bg-red-600 text-white hover:bg-red-500 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
+      aria-label="Stop response generation"
+    >
+      <Square className="w-4 h-4" />
+    </button>
+  ) : (
+    <button
+      type="submit"
+      disabled={!input.trim()}
+      className="p-2 sm:p-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
+      aria-label="Send query"
+    >
+      <Send className="w-4 h-4" />
+    </button>
+  )}
+</form>
         </div>
       )}
     </div>
