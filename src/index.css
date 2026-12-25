@@ -488,3 +488,25 @@ html.light .bg-\[\#1f2937\] input,
 html.light .bg-\[\#1f2937\] textarea {
   color: #0f172a !important;
 }
+
+/* AI Assistant: force readable colors in light mode */
+html.light .ai-assistant-glass,
+html.light .ai-assistant-glass * {
+  color: #0f172a;
+}
+
+html.light .ai-assistant-glass {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.light .ai-assistant-glass input,
+html.light .ai-assistant-glass textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+html.light .ai-assistant-glass input::placeholder,
+html.light .ai-assistant-glass textarea::placeholder {
+  color: #64748b !important;
+}
