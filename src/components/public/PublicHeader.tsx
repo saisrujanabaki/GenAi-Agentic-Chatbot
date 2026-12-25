@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
@@ -34,7 +34,32 @@ export const PublicHeader: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
   const { session: user } = useAuthSession();
 
+  // Delayed dropdown closing
+  const dropdownTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelDropdownClose = () => {
+    if (dropdownTimer.current) {
+      clearTimeout(dropdownTimer.current);
+      dropdownTimer.current = null;
+    }
+  };
+
+  const openDropdown = (name: string) => {
+    cancelDropdownClose();
+    setActiveDropdown(name);
+  };
+
+  const scheduleDropdownClose = () => {
+    cancelDropdownClose();
+
+    dropdownTimer.current = setTimeout(() => {
+      setActiveDropdown(null);
+      dropdownTimer.current = null;
+    }, 300);
+  };
+
   const closeDropdowns = () => {
+    cancelDropdownClose();
     setActiveDropdown(null);
     setUserDropdownOpen(false);
     setNotificationsOpen(false);
@@ -49,7 +74,11 @@ export const PublicHeader: React.FC = () => {
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      cancelDropdownClose();
+    };
   }, []);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -122,15 +151,17 @@ export const PublicHeader: React.FC = () => {
             {/* LEAGUES */}
             <div
               className={dropdownWrapperClass}
-              onMouseEnter={() => setActiveDropdown('leagues')}
-              onMouseLeave={() => setActiveDropdown(null)}
+              onMouseEnter={() => openDropdown('leagues')}
+              onMouseLeave={scheduleDropdownClose}
             >
               <button
                 type="button"
                 aria-haspopup="true"
                 aria-expanded={activeDropdown === 'leagues'}
                 onClick={() =>
-                  setActiveDropdown(prev => prev === 'leagues' ? null : 'leagues')
+                  setActiveDropdown(prev =>
+                    prev === 'leagues' ? null : 'leagues'
+                  )
                 }
                 className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-md hover:bg-gray-800/30 transition-colors"
               >
@@ -141,7 +172,8 @@ export const PublicHeader: React.FC = () => {
               {activeDropdown === 'leagues' && (
                 <div
                   className={dropdownClass}
-                  onMouseEnter={() => setActiveDropdown('leagues')}
+                  onMouseEnter={() => openDropdown('leagues')}
+                  onMouseLeave={scheduleDropdownClose}
                 >
                   <Link to="/leagues" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="flex items-center gap-2">
@@ -176,13 +208,15 @@ export const PublicHeader: React.FC = () => {
             {/* JOBS */}
             <div
               className={dropdownWrapperClass}
-              onMouseEnter={() => setActiveDropdown('jobs')}
-              onMouseLeave={() => setActiveDropdown(null)}
+              onMouseEnter={() => openDropdown('jobs')}
+              onMouseLeave={scheduleDropdownClose}
             >
               <button
                 type="button"
                 onClick={() =>
-                  setActiveDropdown(prev => prev === 'jobs' ? null : 'jobs')
+                  setActiveDropdown(prev =>
+                    prev === 'jobs' ? null : 'jobs'
+                  )
                 }
                 className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-md hover:bg-gray-800/30 transition-colors"
               >
@@ -191,7 +225,11 @@ export const PublicHeader: React.FC = () => {
               </button>
 
               {activeDropdown === 'jobs' && (
-                <div className={dropdownClass}>
+                <div
+                  className={dropdownClass}
+                  onMouseEnter={() => openDropdown('jobs')}
+                  onMouseLeave={scheduleDropdownClose}
+                >
                   <Link to="/intern-with-uptoskills" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="flex items-center gap-2">
                       <Briefcase className="w-4 h-4 text-orange-400" />
@@ -222,13 +260,15 @@ export const PublicHeader: React.FC = () => {
             {/* COMPETE */}
             <div
               className={dropdownWrapperClass}
-              onMouseEnter={() => setActiveDropdown('compete')}
-              onMouseLeave={() => setActiveDropdown(null)}
+              onMouseEnter={() => openDropdown('compete')}
+              onMouseLeave={scheduleDropdownClose}
             >
               <button
                 type="button"
                 onClick={() =>
-                  setActiveDropdown(prev => prev === 'compete' ? null : 'compete')
+                  setActiveDropdown(prev =>
+                    prev === 'compete' ? null : 'compete'
+                  )
                 }
                 className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-md hover:bg-gray-800/30 transition-colors"
               >
@@ -237,7 +277,11 @@ export const PublicHeader: React.FC = () => {
               </button>
 
               {activeDropdown === 'compete' && (
-                <div className={dropdownClass}>
+                <div
+                  className={dropdownClass}
+                  onMouseEnter={() => openDropdown('compete')}
+                  onMouseLeave={scheduleDropdownClose}
+                >
                   <Link to="/events" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">All Competitions</div>
                     <div className="text-xs text-gray-400">Hackathons & CTFs</div>
@@ -254,13 +298,15 @@ export const PublicHeader: React.FC = () => {
             {/* DISCOVER */}
             <div
               className={dropdownWrapperClass}
-              onMouseEnter={() => setActiveDropdown('discover')}
-              onMouseLeave={() => setActiveDropdown(null)}
+              onMouseEnter={() => openDropdown('discover')}
+              onMouseLeave={scheduleDropdownClose}
             >
               <button
                 type="button"
                 onClick={() =>
-                  setActiveDropdown(prev => prev === 'discover' ? null : 'discover')
+                  setActiveDropdown(prev =>
+                    prev === 'discover' ? null : 'discover'
+                  )
                 }
                 className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-md hover:bg-gray-800/30 transition-colors"
               >
@@ -269,7 +315,11 @@ export const PublicHeader: React.FC = () => {
               </button>
 
               {activeDropdown === 'discover' && (
-                <div className={dropdownClass}>
+                <div
+                  className={dropdownClass}
+                  onMouseEnter={() => openDropdown('discover')}
+                  onMouseLeave={scheduleDropdownClose}
+                >
                   <Link to="/blog" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">Articles & Blogs</div>
                     <div className="text-xs text-gray-400">Industry career guides</div>
@@ -534,4 +584,3 @@ export const PublicHeader: React.FC = () => {
     </header>
   );
 };
-```
