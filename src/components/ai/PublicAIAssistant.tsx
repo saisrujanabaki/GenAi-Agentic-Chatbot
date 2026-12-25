@@ -503,8 +503,7 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
     e.preventDefault();
     await submitQuery(input);
   };
-
-  const panelWidth = Math.min(520, viewport.width - 16);
+const panelWidth = Math.min(520, viewport.width - 16);
   const panelHeight = Math.min(560, viewport.height - 88);
   const panelMargin = 8;
 
