@@ -11,7 +11,7 @@ export const InternsOSLayout: React.FC = () => {
   const isDedicatedAssistantPage = location.pathname === '/interns-os/assistant';
 
   return (
-    <div className="flex min-h-screen overflow-x-hidden bg-[#080808] text-gray-100">
+    <div className="interns-os-shell flex min-h-screen overflow-x-hidden bg-[#080808] text-gray-100">
       <SkipLink />
       {/* Sidebar (Desktop) */}
       <div className="sticky top-0 hidden h-screen shrink-0 lg:block">
