@@ -556,3 +556,19 @@ html.light [role="dialog"] form input::placeholder {
 html.light [role="dialog"] [class*="bg-gray-800"] {
   color: #0f172a;
 }
+/* Fix microphone and send icons in light mode */
+
+html.light [role="dialog"] form button:first-of-type {
+  background-color: #334155 !important;
+  color: #ffffff !important;
+}
+
+html.light [role="dialog"] form button:last-of-type {
+  background-color: #4f46e5 !important;
+  color: #ffffff !important;
+}
+
+html.light [role="dialog"] form button svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
