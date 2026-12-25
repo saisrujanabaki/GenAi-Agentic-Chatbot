@@ -1139,3 +1139,48 @@ const toggleVoiceInput = () => {
     </div>
   );
 };
+/* INTERN OS ASSISTANT - LIGHT MODE FIX */
+
+html.light [role="dialog"][aria-label="Interns OS Workflow Assistant"] {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Assistant message */
+html.light [role="dialog"][aria-label="Interns OS Workflow Assistant"] [class*="from-[#243247]"] {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Chat input */
+html.light [role="dialog"][aria-label="Interns OS Workflow Assistant"] form {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.light [role="dialog"][aria-label="Interns OS Workflow Assistant"] form input {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.light [role="dialog"][aria-label="Interns OS Workflow Assistant"] form input::placeholder {
+  color: #64748b !important;
+}
+
+/* Microphone and send buttons */
+html.light [role="dialog"][aria-label="Interns OS Workflow Assistant"] form button {
+  color: #ffffff !important;
+}
+
+html.light [role="dialog"][aria-label="Interns OS Workflow Assistant"] form button svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+/* Chat history and conversation backgrounds */
+html.light [role="dialog"][aria-label="Interns OS Workflow Assistant"] [class*="bg-[#111827]"],
+html.light [role="dialog"][aria-label="Interns OS Workflow Assistant"] [class*="bg-gray-900"] {
+  color: #0f172a;
+}
