@@ -563,7 +563,7 @@ const activeChatIdRef = useRef<string | null>(null);
                   className={`max-w-[90%] rounded-2xl px-4 sm:px-5 py-3 text-xs sm:text-sm leading-relaxed transition-all duration-200 ${
   msg.sender === 'user'
     ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-br-sm shadow-lg shadow-blue-950/20'
-    : 'bg-gradient-to-br from-[#243247] to-[#1e293b] text-gray-100 border border-slate-600/50 rounded-bl-sm shadow-lg shadow-black/10'
+     : 'bg-gradient-to-br from-[#243247] to-[#1e293b] text-white border border-slate-600/50 rounded-bl-sm shadow-lg shadow-black/10'
 }`}
                 >
                   <SafeMarkdownRenderer content={msg.revealedText ?? msg.text} />
