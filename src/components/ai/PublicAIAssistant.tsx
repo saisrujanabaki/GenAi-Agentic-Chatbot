@@ -566,7 +566,6 @@ const panelWidth = Math.min(520, viewport.width - 16);
           className="w-[calc(100vw-1rem)] sm:w-[650px] max-w-[min(650px,calc(100vw-1rem))] h-[min(560px,calc(100dvh-5.5rem))] rounded-2xl bg-[#1f2937] border border-gray-700 shadow-2xl flex flex-col overflow-hidden"
           style={{ transform: `translate(${panelOffsetX}px, ${panelOffsetY}px)` }}
         >
-        ```tsx
 <div
   onPointerDown={(e) => {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -602,9 +601,8 @@ const panelWidth = Math.min(520, viewport.width - 16);
       onClick={() => setShowHistory(prev => !prev)}
       title="Chat History"
       aria-label="Chat History"
-      style={{
+     style={{
   backgroundColor: 'transparent',
-  color: '#1e293b',
   border: 'none',
   boxShadow: 'none',
 }}
@@ -619,9 +617,8 @@ const panelWidth = Math.min(520, viewport.width - 16);
       onClick={handleDownloadChat}
       title="Download Chat"
       aria-label="Download Chat"
-      style={{
+     style={{
   backgroundColor: 'transparent',
-  color: '#1e293b',
   border: 'none',
   boxShadow: 'none',
 }}
@@ -642,9 +639,8 @@ const panelWidth = Math.min(520, viewport.width - 16);
       }}
       title="New Chat"
       aria-label="New Chat"
-      style={{
+     style={{
   backgroundColor: 'transparent',
-  color: '#1e293b',
   border: 'none',
   boxShadow: 'none',
 }}
@@ -661,11 +657,9 @@ const panelWidth = Math.min(520, viewport.width - 16);
       aria-label="Move assistant to center"
       style={{
   backgroundColor: 'transparent',
-  color: '#1e293b',
   border: 'none',
   boxShadow: 'none',
-}}
-      className="h-9 px-2 rounded-lg text-xs font-medium text-white hover:opacity-80 transition-opacity"
+}}   className="h-9 px-2 rounded-lg text-xs font-medium text-white hover:opacity-80 transition-opacity"
     >
       Center
     </button>
@@ -676,9 +670,8 @@ const panelWidth = Math.min(520, viewport.width - 16);
       onClick={drag.moveToCorner}
       title="Move assistant to corner"
       aria-label="Move assistant to corner"
-      style={{
+     style={{
   backgroundColor: 'transparent',
-  color: '#1e293b',
   border: 'none',
   boxShadow: 'none',
 }}
@@ -695,7 +688,6 @@ const panelWidth = Math.min(520, viewport.width - 16);
       aria-label="Close AI Assistant"
       style={{
   backgroundColor: 'transparent',
-  color: '#1e293b',
   border: 'none',
   boxShadow: 'none',
 }}
@@ -706,7 +698,6 @@ const panelWidth = Math.min(520, viewport.width - 16);
 
   </div>
 </div>
-```
           {showHistory ? (
             <div className="flex-1 overflow-y-auto p-4 bg-[#111827]/80">
               <div className="flex items-center justify-between mb-4">
