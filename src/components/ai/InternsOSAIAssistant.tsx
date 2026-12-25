@@ -1139,9 +1139,3 @@ const toggleVoiceInput = () => {
     </div>
   );
 };
-/* INTERN OS ASSISTANT - LIGHT MODE FIX */
-
-html.light [role="dialog"][aria-label="Interns OS Workflow Assistant"] {
-  background: #ffffff !important;
-  border-color: #cbd5e1 !important;
-}
