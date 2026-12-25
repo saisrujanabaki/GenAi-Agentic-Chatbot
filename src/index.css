@@ -572,3 +572,105 @@ html.light [role="dialog"] form button svg {
   color: #ffffff !important;
   stroke: #ffffff !important;
 }
+/* INTERN OS - COMPLETE LIGHT MODE READABILITY FIX */
+html.light .interns-os-shell {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+/* Sidebar */
+html.light .interns-os-shell aside {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #e2e8f0 !important;
+}
+
+html.light .interns-os-shell aside nav a,
+html.light .interns-os-shell aside nav button {
+  color: #334155 !important;
+}
+
+html.light .interns-os-shell aside nav a:hover,
+html.light .interns-os-shell aside nav button:hover {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+/* Active sidebar item */
+html.light .interns-os-shell aside nav a[aria-current="page"] {
+  background-color: #ccfbf1 !important;
+  color: #0f766e !important;
+}
+
+/* Sidebar profile section */
+html.light .interns-os-shell aside > div:last-child {
+  border-color: #e2e8f0 !important;
+}
+
+html.light .interns-os-shell aside > div:last-child > div {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
+html.light .interns-os-shell aside span,
+html.light .interns-os-shell aside div {
+  border-color: #e2e8f0;
+}
+
+/* Header */
+html.light .interns-os-shell header {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+
+html.light .interns-os-shell header a,
+html.light .interns-os-shell header button {
+  color: #334155 !important;
+}
+
+html.light .interns-os-shell header span {
+  color: #0f172a !important;
+}
+
+html.light .interns-os-shell header label {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+}
+
+html.light .interns-os-shell header input {
+  color: #0f172a !important;
+}
+
+html.light .interns-os-shell header input::placeholder {
+  color: #64748b !important;
+}
+
+/* Main dashboard text */
+html.light .interns-os-shell main {
+  color: #0f172a;
+}
+
+/* Dashboard cards and panels with dark backgrounds */
+html.light .interns-os-shell main [class*="bg-[#080808]"],
+html.light .interns-os-shell main [class*="bg-[#101010]"],
+html.light .interns-os-shell main [class*="bg-[#111111]"],
+html.light .interns-os-shell main [class*="bg-[#111]"],
+html.light .interns-os-shell main [class*="bg-gray-900"] {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+/* Dashboard text visibility */
+html.light .interns-os-shell main .text-white,
+html.light .interns-os-shell main .text-gray-100,
+html.light .interns-os-shell main .text-gray-200,
+html.light .interns-os-shell main .text-gray-300 {
+  color: #1e293b !important;
+}
+
+html.light .interns-os-shell main .text-gray-400,
+html.light .interns-os-shell main .text-gray-500 {
+  color: #64748b !important;
+}
