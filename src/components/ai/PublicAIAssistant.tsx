@@ -563,7 +563,7 @@ const panelWidth = Math.min(520, viewport.width - 16);
         <div
           role="dialog"
           aria-label="UpToSkills AI Assistant"
-          className="w-[calc(100vw-1rem)] sm:w-[520px] max-w-[min(520px,calc(100vw-1rem))] h-[min(560px,calc(100dvh-5.5rem))] rounded-2xl bg-[#1f2937] border border-gray-700 shadow-2xl flex flex-col overflow-hidden"
+          className="w-[calc(100vw-1rem)] sm:w-[650px] max-w-[min(650px,calc(100vw-1rem))] h-[min(560px,calc(100dvh-5.5rem))] rounded-2xl bg-[#1f2937] border border-gray-700 shadow-2xl flex flex-col overflow-hidden"
           style={{ transform: `translate(${panelOffsetX}px, ${panelOffsetY}px)` }}
         >
           <div
