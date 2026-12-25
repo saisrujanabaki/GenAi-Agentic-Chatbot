@@ -111,7 +111,7 @@ export const PublicHeader: React.FC = () => {
                 <ChevronDown className="w-4 h-4 text-gray-400" aria-hidden="true" />
               </button>
               {activeDropdown === 'leagues' && (
-                <div className="absolute top-full left-0 mt-1 w-56 rounded-xl bg-[#1f2937] border border-gray-700 shadow-xl p-2 z-50">
+              <div className="absolute top-full left-0 mt-0 w-56 rounded-xl bg-[#1f2937] border border-gray-700 shadow-xl p-2 z-50">
                   <Link to="/leagues" onClick={closeDropdowns} className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-gray-200 hover:bg-gray-800">
                     <Trophy className="w-4 h-4 text-purple-400" />
                     <div>
@@ -144,7 +144,7 @@ export const PublicHeader: React.FC = () => {
                 <ChevronDown className="w-4 h-4 text-gray-400" />
               </button>
               {activeDropdown === 'jobs' && (
-                <div className="absolute top-full left-0 mt-1 w-60 rounded-xl bg-[#1f2937] border border-gray-700 shadow-xl p-2 z-50">
+                <div className="absolute top-full left-0 mt-0 w-60 rounded-xl bg-[#1f2937] border border-gray-700 shadow-xl p-2 z-50">
                   <Link to="/intern-with-uptoskills" onClick={closeDropdowns} className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-gray-200 hover:bg-gray-800">
                     <Briefcase className="w-4 h-4 text-orange-400" />
                     <div>
@@ -179,7 +179,7 @@ export const PublicHeader: React.FC = () => {
                 <ChevronDown className="w-4 h-4 text-gray-400" />
               </button>
               {activeDropdown === 'compete' && (
-                <div className="absolute top-full left-0 mt-1 w-56 rounded-xl bg-[#1f2937] border border-gray-700 shadow-xl p-2 z-50">
+                <div className="absolute top-full left-0 mt-0 w-56 rounded-xl bg-[#1f2937] border border-gray-700 shadow-xl p-2 z-50">
                   <Link to="/events" onClick={closeDropdowns} className="block px-3 py-2 rounded-lg text-sm text-gray-200 hover:bg-gray-800">
                     <div className="font-semibold">All Competitions</div>
                     <div className="text-xs text-gray-400">Hackathons & CTFs</div>
@@ -206,7 +206,7 @@ export const PublicHeader: React.FC = () => {
                 <ChevronDown className="w-4 h-4 text-gray-400" />
               </button>
               {activeDropdown === 'discover' && (
-                <div className="absolute top-full left-0 mt-1 w-60 rounded-xl bg-[#1f2937] border border-gray-700 shadow-xl p-2 z-50">
+                <div className="absolute top-full left-0 mt-0 w-60 rounded-xl bg-[#1f2937] border border-gray-700 shadow-xl p-2 z-50">
                   <Link to="/blog" onClick={closeDropdowns} className="block px-3 py-2 rounded-lg text-sm text-gray-200 hover:bg-gray-800">
                     <div className="font-semibold">Articles & Blogs</div>
                     <div className="text-xs text-gray-400">Industry career guides</div>
