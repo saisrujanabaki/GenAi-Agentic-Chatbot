@@ -674,3 +674,26 @@ html.light .interns-os-shell main .text-gray-400,
 html.light .interns-os-shell main .text-gray-500 {
   color: #64748b !important;
 }
+
+/* Public AI Assistant header button visibility */
+html.light .public-ai-header-action {
+  color: #1e293b !important;
+  background-color: #e2e8f0 !important;
+  border: 1px solid #cbd5e1 !important;
+  transition: all 0.2s ease;
+}
+
+html.light .public-ai-header-action:hover {
+  color: #ffffff !important;
+  background-color: #334155 !important;
+}
+
+html.light .public-ai-header-action svg {
+  color: #1e293b !important;
+  stroke: #1e293b !important;
+}
+
+html.light .public-ai-header-action:hover svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
