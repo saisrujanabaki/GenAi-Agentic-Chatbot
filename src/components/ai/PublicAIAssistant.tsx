@@ -16,6 +16,7 @@ import {
   History,
   MessageSquare,
   Plus,
+  Download,
   ThumbsUp,
   ThumbsDown,
   Mic,
@@ -40,83 +41,89 @@ interface Message {
   timestamp: string;
   failedPrompt?: string;
 }
+
 interface ChatSession {
   id: string;
   title: string;
   updatedAt: string;
   messages: Message[];
 }
+
 export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initiallyOpen = false }) => {
   const [isOpen, setIsOpen] = useState(initiallyOpen);
   const [input, setInput] = useState('');
   const [isListening, setIsListening] = useState(false);
-const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<any>(null);
 
-const toggleVoiceInput = () => {
-  if (isListening) {
-    recognitionRef.current?.stop();
-    setIsListening(false);
-    return;
-  }
+  const toggleVoiceInput = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
 
-  const speechWindow = window as typeof window & {
-    SpeechRecognition?: new () => any;
-    webkitSpeechRecognition?: new () => any;
+    const speechWindow = window as typeof window & {
+      SpeechRecognition?: new () => any;
+      webkitSpeechRecognition?: new () => any;
+    };
+
+    const SpeechRecognition =
+      speechWindow.SpeechRecognition ||
+      speechWindow.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      alert('Voice input is not supported. Please use Google Chrome.');
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.continuous = true;
+    recognition.interimResults = false;
+
+    recognition.onresult = (event: any) => {
+      const transcript = Array.from(event.results)
+        .map((result: any) => result[0]?.transcript || '')
+        .join(' ');
+
+      setInput(transcript);
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+      recognitionRef.current = null;
+    };
+
+    recognition.onerror = () => {
+      setIsListening(false);
+      recognitionRef.current = null;
+    };
+
+    recognitionRef.current = recognition;
+    recognition.start();
+    setIsListening(true);
   };
 
-  const SpeechRecognition =
-    speechWindow.SpeechRecognition ||
-    speechWindow.webkitSpeechRecognition;
-
-  if (!SpeechRecognition) {
-    alert('Voice input is not supported. Please use Google Chrome.');
-    return;
-  }
-
-  const recognition = new SpeechRecognition();
-  recognition.lang = 'en-IN';
-  recognition.continuous = true;
-  recognition.interimResults = false;
-
-  recognition.onresult = (event: any) => {
-    const transcript = Array.from(event.results)
-      .map((result: any) => result[0]?.transcript || '')
-      .join(' ');
-
-    setInput(transcript);
-  };
-
-  recognition.onend = () => {
-    setIsListening(false);
-    recognitionRef.current = null;
-  };
-
-  recognition.onerror = () => {
-    setIsListening(false);
-    recognitionRef.current = null;
-  };
-
-  recognitionRef.current = recognition;
-  recognition.start();
-  setIsListening(true);
-};
   const [chatHistory, setChatHistory] = useState<ChatSession[]>(() => {
-  try {
-    const saved = localStorage.getItem('public-ai-chat-history');
-    return saved ? JSON.parse(saved) as ChatSession[] : [];
-  } catch {
-    return [];
-  }
-});
+    try {
+      const saved = localStorage.getItem('public-ai-chat-history');
+      return saved ? JSON.parse(saved) as ChatSession[] : [];
+    } catch {
+      return [];
+    }
+  });
 
-const [showHistory, setShowHistory] = useState(false);
-const openChatFromHistory = (chat: ChatSession) => {
-  handleStop();
-  activeChatIdRef.current = chat.id;
-  setMessages(chat.messages);
-  setShowHistory(false);
-};
-const activeChatIdRef = useRef<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+
+  const openChatFromHistory = (chat: ChatSession) => {
+    handleStop();
+    activeChatIdRef.current = chat.id;
+    setMessages(chat.messages);
+    setShowHistory(false);
+  };
+
+  const activeChatIdRef = useRef<string | null>(null);
+
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 'welcome',
@@ -125,52 +132,60 @@ const activeChatIdRef = useRef<string | null>(null);
       timestamp: 'Just now'
     }
   ]);
+
   useEffect(() => {
-  if (messages.length <= 1) return;
+    if (messages.length <= 1) return;
 
-  const sessionId = activeChatIdRef.current ?? `chat-${Date.now()}`;
-  activeChatIdRef.current = sessionId;
+    const sessionId = activeChatIdRef.current ?? `chat-${Date.now()}`;
+    activeChatIdRef.current = sessionId;
 
-  setChatHistory((previous) => {
-    const firstUserMessage = messages.find(
-      (message) => message.sender === 'user'
-    );
-
-    const session: ChatSession = {
-      id: sessionId,
-      title: firstUserMessage?.text.slice(0, 40) || 'New conversation',
-      updatedAt: new Date().toISOString(),
-      messages,
-    };
-
-    const updatedHistory = [
-      session,
-      ...previous.filter((chat) => chat.id !== sessionId),
-    ].slice(0, 20);
-
-    try {
-      localStorage.setItem(
-        'public-ai-chat-history',
-        JSON.stringify(updatedHistory)
+    setChatHistory((previous) => {
+      const firstUserMessage = messages.find(
+        (message) => message.sender === 'user'
       );
-    } catch (error) {
-      console.error('Unable to save chat history:', error);
-    }
 
-    return updatedHistory;
-  });
-}, [messages]);
+      const session: ChatSession = {
+        id: sessionId,
+        title: firstUserMessage?.text.slice(0, 40) || 'New conversation',
+        updatedAt: new Date().toISOString(),
+        messages,
+      };
+
+      const updatedHistory = [
+        session,
+        ...previous.filter((chat) => chat.id !== sessionId),
+      ].slice(0, 20);
+
+      try {
+        localStorage.setItem(
+          'public-ai-chat-history',
+          JSON.stringify(updatedHistory)
+        );
+      } catch (error) {
+        console.error('Unable to save chat history:', error);
+      }
+
+      return updatedHistory;
+    });
+  }, [messages]);
+
   const [isTyping, setIsTyping] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Record<string, 'up' | 'down'>>({});
   const [providerStatus, setProviderStatus] = useState(() => aiProvider.getStatus());
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const drag = useDraggableAssistant({ scope: 'public' });
-  const [viewport, setViewport] = useState({ width: typeof window !== 'undefined' ? window.innerWidth : 1280, height: typeof window !== 'undefined' ? window.innerHeight : 800 });
+
+  const [viewport, setViewport] = useState({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    height: typeof window !== 'undefined' ? window.innerHeight : 800
+  });
+
   const shouldAutoScrollRef = useRef(true);
   const revealTimers = useRef<Map<string, number>>(new Map());
   const progressiveRevealEnabled = isAssistantProgressiveRevealEnabled();
@@ -178,9 +193,14 @@ const activeChatIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
+
     void aiProvider.refreshStatus()
-      .then(status => { if (active) setProviderStatus(status); })
-      .catch(() => { /* Provider status is optional; local engine remains available. */ });
+      .then(status => {
+        if (active) setProviderStatus(status);
+      })
+      .catch(() => {
+        /* Provider status is optional; local engine remains available. */
+      });
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -188,7 +208,9 @@ const activeChatIdRef = useRef<string | null>(null);
         launcherRef.current?.focus();
       }
     };
+
     window.addEventListener('keydown', onKeyDown);
+
     return () => {
       active = false;
       window.removeEventListener('keydown', onKeyDown);
@@ -198,6 +220,7 @@ const activeChatIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (!isOpen) return;
     const conversation = conversationRef.current;
+
     if (conversation) {
       conversation.scrollTop = 0;
     }
@@ -205,9 +228,17 @@ const activeChatIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
+
+    const onResize = () => {
+      setViewport({
+        width: window.innerWidth,
+        height: window.innerHeight
+      });
+    };
+
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
+
     return () => {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
@@ -218,20 +249,32 @@ const activeChatIdRef = useRef<string | null>(null);
     if (!isOpen) return;
     const conversation = conversationRef.current;
     if (!conversation) return;
+
     const handleScroll = () => {
-      const nearBottom = conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight < 100;
+      const nearBottom =
+        conversation.scrollHeight -
+        conversation.scrollTop -
+        conversation.clientHeight < 100;
+
       shouldAutoScrollRef.current = nearBottom;
     };
+
     conversation.addEventListener('scroll', handleScroll, { passive: true });
+
     return () => conversation.removeEventListener('scroll', handleScroll);
   }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
     if (!shouldAutoScrollRef.current) return;
+
     const conversation = conversationRef.current;
+
     if (conversation) {
-      conversation.scrollTo({ top: conversation.scrollHeight, behavior: 'smooth' });
+      conversation.scrollTo({
+        top: conversation.scrollHeight,
+        behavior: 'smooth'
+      });
     }
   }, [messages, isTyping, isOpen]);
 
@@ -239,11 +282,17 @@ const activeChatIdRef = useRef<string | null>(null);
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     cancelReveal();
+
     setMessages(prev => prev.map(message =>
       message.isRevealing
-        ? { ...message, revealedText: message.fullText ?? message.text, isRevealing: false }
+        ? {
+            ...message,
+            revealedText: message.fullText ?? message.text,
+            isRevealing: false
+          }
         : message
     ));
+
     setIsTyping(false);
   };
 
@@ -251,6 +300,48 @@ const activeChatIdRef = useRef<string | null>(null);
     navigator.clipboard?.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 1800);
+  };
+
+  // NEW FEATURE: Download complete conversation
+  const handleDownloadChat = () => {
+    if (messages.length === 0) {
+      alert('There is no conversation to download.');
+      return;
+    }
+
+    const chatText = messages
+      .map((message) => {
+        const sender =
+          message.sender === 'user' ? 'You' : 'UpToSkills AI Assistant';
+
+        return `[${message.timestamp}] ${sender}:\n${message.text}`;
+      })
+      .join('\n\n----------------------------------------\n\n');
+
+    const content = [
+      'UpToSkills AI Assistant - Chat History',
+      `Downloaded: ${new Date().toLocaleString()}`,
+      '',
+      chatText
+    ].join('\n');
+
+    const blob = new Blob([content], {
+      type: 'text/plain;charset=utf-8'
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = `UpToSkills-Chat-${new Date()
+      .toISOString()
+      .slice(0, 10)}.txt`;
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
   };
 
   const cancelReveal = useCallback((messageId?: string) => {
@@ -281,9 +372,14 @@ const activeChatIdRef = useRef<string | null>(null);
     const step = () => {
       index = Math.min(fullText.length, index + chunkSize);
       const done = index >= fullText.length;
+
       setMessages(prev => prev.map(message =>
         message.id === messageId
-          ? { ...message, revealedText: fullText.slice(0, index), isRevealing: !done }
+          ? {
+              ...message,
+              revealedText: fullText.slice(0, index),
+              isRevealing: !done
+            }
           : message
       ));
 
@@ -306,7 +402,10 @@ const activeChatIdRef = useRef<string | null>(null);
       id: String(Date.now()),
       sender: 'user',
       text: query,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      timestamp: new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit'
+      })
     };
 
     const currentHistory: ConversationMessage[] = messages.map(m => ({
@@ -324,8 +423,15 @@ const activeChatIdRef = useRef<string | null>(null);
 
     try {
       const { publicRagService } = await import('../../services/publicRagService');
-      const ragResult = await publicRagService.queryAsync(query, currentHistory, { signal: controller.signal });
+
+      const ragResult = await publicRagService.queryAsync(
+        query,
+        currentHistory,
+        { signal: controller.signal }
+      );
+
       const assistantId = String(Date.now() + 1);
+
       const assistantMsg: Message = {
         id: assistantId,
         sender: 'assistant',
@@ -334,9 +440,14 @@ const activeChatIdRef = useRef<string | null>(null);
         revealedText: progressiveRevealEnabled ? '' : ragResult.answer,
         isRevealing: progressiveRevealEnabled,
         responseMeta: ragResult,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        timestamp: new Date().toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit'
+        })
       };
+
       setMessages(prev => [...prev, assistantMsg]);
+
       if (progressiveRevealEnabled) {
         revealMessage(assistantId, ragResult.answer);
       }
@@ -347,26 +458,38 @@ const activeChatIdRef = useRef<string | null>(null);
           sender: 'assistant',
           text: 'Generation stopped.',
           failedPrompt: query,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit'
+          })
         }]);
       } else {
         try {
           const { publicRagService } = await import('../../services/publicRagService');
           const fallbackResult = publicRagService.query(query, currentHistory);
+
           setMessages(prev => [...prev, {
             id: String(Date.now() + 1),
             sender: 'assistant',
             text: fallbackResult.answer,
             responseMeta: fallbackResult,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            timestamp: new Date().toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit'
+            })
           }]);
         } catch {
           setMessages(prev => [...prev, {
             id: String(Date.now() + 1),
             sender: 'assistant',
-            text: err instanceof Error ? err.message : 'The UpToSkills knowledge service could not be loaded. Please try again.',
+            text: err instanceof Error
+              ? err.message
+              : 'The UpToSkills knowledge service could not be loaded. Please try again.',
             failedPrompt: query,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            timestamp: new Date().toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit'
+            })
           }]);
         }
       }
@@ -380,11 +503,14 @@ const activeChatIdRef = useRef<string | null>(null);
     e.preventDefault();
     await submitQuery(input);
   };
+
   const panelWidth = Math.min(520, viewport.width - 16);
   const panelHeight = Math.min(560, viewport.height - 88);
   const panelMargin = 8;
+
   let baseLeft = 0;
   let baseTop = 0;
+
   if (drag.position) {
     baseLeft = drag.position.left;
     baseTop = drag.position.top;
@@ -392,8 +518,17 @@ const activeChatIdRef = useRef<string | null>(null);
     baseLeft = viewport.width - 187 - 16;
     baseTop = viewport.height - 46 - 16;
   }
-  let globalLeft = Math.min(Math.max(panelMargin, baseLeft), viewport.width - panelWidth - panelMargin);
-  let globalTop = Math.min(Math.max(panelMargin, baseTop), viewport.height - panelHeight - panelMargin);
+
+  let globalLeft = Math.min(
+    Math.max(panelMargin, baseLeft),
+    viewport.width - panelWidth - panelMargin
+  );
+
+  let globalTop = Math.min(
+    Math.max(panelMargin, baseTop),
+    viewport.height - panelHeight - panelMargin
+  );
+
   const panelOffsetX = globalLeft - baseLeft;
   const panelOffsetY = globalTop - baseTop;
 
@@ -411,7 +546,12 @@ const activeChatIdRef = useRef<string | null>(null);
           aria-expanded={false}
           title="Drag to move; click to open"
           className="flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white font-bold shadow-2xl shadow-blue-900/40 hover:scale-105 active:scale-95 transition-all duration-200 border border-white/20 min-h-[44px] touch-none select-none"
-          style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'none' }}
+          style={{
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+            WebkitTouchCallout: 'none',
+            touchAction: 'none'
+          }}
           aria-label="Open UpToSkills AI Assistant (drag to reposition)"
         >
           <Bot className="w-5 h-5 text-white" aria-hidden="true" />
@@ -428,12 +568,12 @@ const activeChatIdRef = useRef<string | null>(null);
           style={{ transform: `translate(${panelOffsetX}px, ${panelOffsetY}px)` }}
         >
           <div
-  onPointerDown={(e) => {
-    if ((e.target as HTMLElement).closest('button')) return;
-    drag.startDrag(e);
-  }}
-  className="bg-gradient-to-r from-slate-950 via-blue-900/80 to-indigo-950 p-4 sm:p-5 border-b border-blue-500/20 flex items-center justify-between gap-3 cursor-move select-none shadow-lg shadow-blue-950/20"
->
+            onPointerDown={(e) => {
+              if ((e.target as HTMLElement).closest('button')) return;
+              drag.startDrag(e);
+            }}
+            className="bg-gradient-to-r from-slate-950 via-blue-900/80 to-indigo-950 p-4 sm:p-5 border-b border-blue-500/20 flex items-center justify-between gap-3 cursor-move select-none shadow-lg shadow-blue-950/20"
+          >
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
@@ -441,383 +581,467 @@ const activeChatIdRef = useRef<string | null>(null);
                 onKeyDown={drag.handleKeyDown}
                 aria-label="Move AI assistant"
                 title="Drag to move; arrow keys to reposition; Home resets"
-                className={`p-1.5 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors touch-none select-none ${drag.isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+                className={`p-1.5 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors touch-none select-none ${
+                  drag.isDragging ? 'cursor-grabbing' : 'cursor-grab'
+                }`}
               >
               </button>
+
               <BrandLogo className="w-[96px] shrink-0 rounded" />
+
               <div className="min-w-0">
                 <div className="text-sm font-bold text-white flex items-center gap-1.5 truncate">
                   <span className="truncate">UpToSkills AI</span>
-                  <span title="Grounded Verification Enabled" className="shrink-0"><ShieldCheck className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" /></span>
+                  <span title="Grounded Verification Enabled" className="shrink-0">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                  </span>
                 </div>
+
                 <div className="text-[10px] sm:text-[11px] text-gray-300 flex items-center gap-1 truncate">
                   <Cpu className="w-3 h-3 text-blue-400 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{providerStatus.providerName} · {providerStatus.model}</span>
+                  <span className="truncate">
+                    {providerStatus.providerName} · {providerStatus.model}
+                  </span>
                 </div>
               </div>
             </div>
 
-            
-
-<div className="flex items-center gap-1 shrink-0">
-  <button
-    type="button"
-    onClick={() => setShowHistory(prev => !prev)}
-    title="Chat History"
-    aria-label="Chat History"
-    style={{
-      color: '#ffffff',
-      backgroundColor: '#334155',
-      border: '1px solid #475569'
-    }}
-    className="p-2 rounded-lg hover:opacity-80 transition-opacity"
-  >
-    <History className="w-4 h-4" />
-  </button>
-
-  <button
-    type="button"
-    onClick={() => {
-      handleStop();
-      activeChatIdRef.current = null;
-      setMessages([messages[0]]);
-      setInput('');
-      setShowHistory(false);
-    }}
-    title="New Chat"
-    aria-label="New Chat"
-    style={{
-      color: '#ffffff',
-      backgroundColor: '#334155',
-      border: '1px solid #475569'
-    }}
-    className="p-2 rounded-lg hover:opacity-80 transition-opacity"
-  >
-    <Plus className="w-4 h-4" />
-  </button>
-
-  <button
-    type="button"
-    onClick={drag.moveToCenter}
-    title="Move assistant to center"
-    aria-label="Move assistant to center"
-    style={{
-      color: '#ffffff',
-      backgroundColor: '#334155',
-      border: '1px solid #475569'
-    }}
-    className="px-2 py-2 rounded-lg text-xs font-medium hover:opacity-80 transition-opacity"
-  >
-    Center
-  </button>
-
-  <button
-    type="button"
-    onClick={drag.moveToCorner}
-    title="Move assistant to corner"
-    aria-label="Move assistant to corner"
-    style={{
-      color: '#ffffff',
-      backgroundColor: '#334155',
-      border: '1px solid #475569'
-    }}
-    className="px-2 py-2 rounded-lg text-xs font-medium hover:opacity-80 transition-opacity"
-  >
-    Corner
-  </button>
-
-  <button
-    type="button"
-    onClick={() => setIsOpen(false)}
-    title="Close AI Assistant"
-    aria-label="Close AI Assistant"
-    style={{
-      color: '#ffffff',
-      backgroundColor: '#334155',
-      border: '1px solid #475569'
-    }}
-    className="p-2 rounded-lg hover:opacity-80 transition-opacity"
-  >
-    <X className="w-5 h-5" />
-  </button>
-</div>
-
-</div>
-{showHistory ? (
-  <div className="flex-1 overflow-y-auto p-4 bg-[#111827]/80">
-    <div className="flex items-center justify-between mb-4">
-      <h3 className="text-white font-bold">Chat History</h3>
-      <button
-        type="button"
-        onClick={() => setShowHistory(false)}
-        className="text-blue-400 text-sm hover:text-blue-300"
-      >
-        Back to chat
-      </button>
-    </div>
-
-    {chatHistory.length === 0 ? (
-      <p className="text-gray-400 text-sm">No saved conversations yet.</p>
-    ) : (
-      chatHistory.map(chat => (
-        <button
-          key={chat.id}
-          type="button"
-          onClick={() => openChatFromHistory(chat)}
-          className="w-full text-left p-3 mb-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-white"
-        >
-          <div className="flex items-center gap-2">
-            <MessageSquare className="w-4 h-4 text-blue-400" />
-            <span className="text-sm font-medium">{chat.title}</span>
-          </div>
-          <p className="text-xs text-gray-400 mt-1">
-            {new Date(chat.updatedAt).toLocaleString()}
-          </p>
-        </button>
-      ))
-    )}
-  </div>
-) : (
-          <div
-            ref={conversationRef}
-            role="log"
-            aria-live="polite"
-            aria-label="AI conversation messages"
-            className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-[#111827]/80 overscroll-contain"
-          >
-            {messages.map(msg => (
-              <div
-                key={msg.id}
-                className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'} ai-message-in`}
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowHistory(prev => !prev)}
+                title="Chat History"
+                aria-label="Chat History"
+                style={{
+                  color: '#ffffff',
+                  backgroundColor: '#334155',
+                  border: '1px solid #475569'
+                }}
+                className="p-2 rounded-lg hover:opacity-80 transition-opacity"
               >
-                <div
-                  className={`max-w-[90%] rounded-2xl px-4 sm:px-5 py-3 text-xs sm:text-sm leading-relaxed transition-all duration-200 ${
-  msg.sender === 'user'
-    ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-br-sm shadow-lg shadow-blue-950/20'
-     : 'bg-gradient-to-br from-[#243247] to-[#1e293b] text-white border border-slate-600/50 rounded-bl-sm shadow-lg shadow-black/10'
-}`}
+                <History className="w-4 h-4" />
+              </button>
+
+              {/* NEW DOWNLOAD CHAT BUTTON */}
+              <button
+                type="button"
+                onClick={handleDownloadChat}
+                title="Download Chat"
+                aria-label="Download Chat"
+                style={{
+                  color: '#ffffff',
+                  backgroundColor: '#334155',
+                  border: '1px solid #475569'
+                }}
+                className="p-2 rounded-lg hover:opacity-80 transition-opacity"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleStop();
+                  activeChatIdRef.current = null;
+                  setMessages([messages[0]]);
+                  setInput('');
+                  setShowHistory(false);
+                }}
+                title="New Chat"
+                aria-label="New Chat"
+                style={{
+                  color: '#ffffff',
+                  backgroundColor: '#334155',
+                  border: '1px solid #475569'
+                }}
+                className="p-2 rounded-lg hover:opacity-80 transition-opacity"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={drag.moveToCenter}
+                title="Move assistant to center"
+                aria-label="Move assistant to center"
+                style={{
+                  color: '#ffffff',
+                  backgroundColor: '#334155',
+                  border: '1px solid #475569'
+                }}
+                className="px-2 py-2 rounded-lg text-xs font-medium hover:opacity-80 transition-opacity"
+              >
+                Center
+              </button>
+
+              <button
+                type="button"
+                onClick={drag.moveToCorner}
+                title="Move assistant to corner"
+                aria-label="Move assistant to corner"
+                style={{
+                  color: '#ffffff',
+                  backgroundColor: '#334155',
+                  border: '1px solid #475569'
+                }}
+                className="px-2 py-2 rounded-lg text-xs font-medium hover:opacity-80 transition-opacity"
+              >
+                Corner
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                title="Close AI Assistant"
+                aria-label="Close AI Assistant"
+                style={{
+                  color: '#ffffff',
+                  backgroundColor: '#334155',
+                  border: '1px solid #475569'
+                }}
+                className="p-2 rounded-lg hover:opacity-80 transition-opacity"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          {showHistory ? (
+            <div className="flex-1 overflow-y-auto p-4 bg-[#111827]/80">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-white font-bold">Chat History</h3>
+                <button
+                  type="button"
+                  onClick={() => setShowHistory(false)}
+                  className="text-blue-400 text-sm hover:text-blue-300"
                 >
-                  <SafeMarkdownRenderer content={msg.revealedText ?? msg.text} />
+                  Back to chat
+                </button>
+              </div>
 
-                  {msg.sender === 'assistant' && msg.id !== 'welcome' && (
-                    <div className="mt-2 pt-1.5 border-t border-gray-700/50 flex flex-wrap items-center justify-between gap-2 text-[10px] text-gray-400">
-                      <div className="flex items-center gap-2">
-                        {msg.responseMeta?.model && <span>{msg.responseMeta.provider?.name || 'Local'} · {msg.responseMeta.model}</span>}
-                        {msg.responseMeta?.usage?.totalTokens && <span>· {msg.responseMeta.usage.totalTokens} tokens</span>}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {msg.failedPrompt && (
-                          <button
-                            type="button"
-                            onClick={() => void submitQuery(msg.failedPrompt!)}
-                            className="inline-flex items-center gap-1 text-orange-300 hover:text-orange-200"
-                          >
-                            <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                            <span>Retry</span>
-                          </button>
-                          
-                        )}
-                        {msg.isRevealing && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              cancelReveal(msg.id);
-                              setMessages(prev => prev.map(message =>
-                                message.id === msg.id
-                                  ? { ...message, revealedText: message.fullText ?? message.text, isRevealing: false }
-                                  : message
-                              ));
-                            }}
-                            aria-label="Show full response"
-                            className="inline-flex items-center gap-1 text-blue-300 hover:text-blue-200"
-                          >
-                            <span>Skip</span>
-                          </button>
-                        )}
-                        <button
-  type="button"
-  onClick={() => handleCopyMessage(msg.id, msg.text)}
-  aria-label="Copy response text"
-  className="inline-flex items-center gap-1 text-gray-300 hover:text-white"
->
-  {copiedId === msg.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-  <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
-</button>
-
-<button
-  type="button"
-  onClick={() => setFeedback(prev => ({ ...prev, [msg.id]: 'up' }))}
-  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border ${feedback[msg.id] === 'up' ? 'text-green-400 border-green-500' : 'text-gray-300 border-gray-600 hover:text-green-400'}`}
->
-  <ThumbsUp className="w-4 h-4" />
-  <span>Like</span>
-</button>
-
-<button
-  type="button"
-  onClick={() => setFeedback(prev => ({ ...prev, [msg.id]: 'down' }))}
-  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border ${feedback[msg.id] === 'down' ? 'text-red-400 border-red-500' : 'text-gray-300 border-gray-600 hover:text-red-400'}`}
->
-  <ThumbsDown className="w-4 h-4" />
-  <span>Dislike</span>
-</button>
-                      </div>
+              {chatHistory.length === 0 ? (
+                <p className="text-gray-400 text-sm">
+                  No saved conversations yet.
+                </p>
+              ) : (
+                chatHistory.map(chat => (
+                  <button
+                    key={chat.id}
+                    type="button"
+                    onClick={() => openChatFromHistory(chat)}
+                    className="w-full text-left p-3 mb-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-white"
+                  >
+                    <div className="flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4 text-blue-400" />
+                      <span className="text-sm font-medium">{chat.title}</span>
                     </div>
-                  )}
+                    <p className="text-xs text-gray-400 mt-1">
+                      {new Date(chat.updatedAt).toLocaleString()}
+                    </p>
+                  </button>
+                ))
+              )}
+            </div>
+          ) : (
+            <div
+              ref={conversationRef}
+              role="log"
+              aria-live="polite"
+              aria-label="AI conversation messages"
+              className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-[#111827]/80 overscroll-contain"
+            >
+              {messages.map(msg => (
+                <div
+                  key={msg.id}
+                  className={`flex flex-col ${
+                    msg.sender === 'user' ? 'items-end' : 'items-start'
+                  } ai-message-in`}
+                >
+                  <div
+                    className={`max-w-[90%] rounded-2xl px-4 sm:px-5 py-3 text-xs sm:text-sm leading-relaxed transition-all duration-200 ${
+                      msg.sender === 'user'
+                        ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-br-sm shadow-lg shadow-blue-950/20'
+                        : 'bg-gradient-to-br from-[#243247] to-[#1e293b] text-white border border-slate-600/50 rounded-bl-sm shadow-lg shadow-black/10'
+                    }`}
+                  >
+                    <SafeMarkdownRenderer content={msg.revealedText ?? msg.text} />
 
-                  {msg.responseMeta && msg.responseMeta.citations.length > 0 && (
-                    <div className="mt-2.5 pt-2 border-t border-gray-700/80 space-y-1.5">
-                      <div className="text-[10px] font-bold text-emerald-400 flex items-center gap-1 uppercase tracking-wider">
-                        <BookOpen className="w-3 h-3" aria-hidden="true" />
-                        <span>Sources:</span>
+                    {msg.sender === 'assistant' && msg.id !== 'welcome' && (
+                      <div className="mt-2 pt-1.5 border-t border-gray-700/50 flex flex-wrap items-center justify-between gap-2 text-[10px] text-gray-400">
+                        <div className="flex items-center gap-2">
+                          {msg.responseMeta?.model && (
+                            <span>
+                              {msg.responseMeta.provider?.name || 'Local'} · {msg.responseMeta.model}
+                            </span>
+                          )}
+                          {msg.responseMeta?.usage?.totalTokens && (
+                            <span>· {msg.responseMeta.usage.totalTokens} tokens</span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {msg.failedPrompt && (
+                            <button
+                              type="button"
+                              onClick={() => void submitQuery(msg.failedPrompt!)}
+                              className="inline-flex items-center gap-1 text-orange-300 hover:text-orange-200"
+                            >
+                              <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                              <span>Retry</span>
+                            </button>
+                          )}
+
+                          {msg.isRevealing && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                cancelReveal(msg.id);
+                                setMessages(prev => prev.map(message =>
+                                  message.id === msg.id
+                                    ? {
+                                        ...message,
+                                        revealedText: message.fullText ?? message.text,
+                                        isRevealing: false
+                                      }
+                                    : message
+                                ));
+                              }}
+                              aria-label="Show full response"
+                              className="inline-flex items-center gap-1 text-blue-300 hover:text-blue-200"
+                            >
+                              <span>Skip</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleCopyMessage(msg.id, msg.text)}
+                            aria-label="Copy response text"
+                            className="inline-flex items-center gap-1 text-gray-300 hover:text-white"
+                          >
+                            {copiedId === msg.id
+                              ? <Check className="w-3 h-3 text-emerald-400" />
+                              : <Copy className="w-3 h-3" />}
+                            <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setFeedback(prev => ({
+                              ...prev,
+                              [msg.id]: 'up'
+                            }))}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border ${
+                              feedback[msg.id] === 'up'
+                                ? 'text-green-400 border-green-500'
+                                : 'text-gray-300 border-gray-600 hover:text-green-400'
+                            }`}
+                          >
+                            <ThumbsUp className="w-4 h-4" />
+                            <span>Like</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setFeedback(prev => ({
+                              ...prev,
+                              [msg.id]: 'down'
+                            }))}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border ${
+                              feedback[msg.id] === 'down'
+                                ? 'text-red-400 border-red-500'
+                                : 'text-gray-300 border-gray-600 hover:text-red-400'
+                            }`}
+                          >
+                            <ThumbsDown className="w-4 h-4" />
+                            <span>Dislike</span>
+                          </button>
+                        </div>
                       </div>
-                      {msg.responseMeta.citations.map((c, i) => {
-                        const safeHref = sanitizeHttpUrl(c.sourceUrl);
-                        return (
-                          <div key={i} className="text-[11px] text-gray-300 bg-gray-900/80 p-2 rounded-lg border border-gray-800 space-y-0.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-semibold text-gray-100 truncate">
-                                {c.title}{c.section ? ` · ${c.section}` : ''}
-                              </span>
-                              {safeHref && (
-                                <a
-                                  href={safeHref}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-blue-400 hover:underline flex items-center gap-0.5 shrink-0"
-                                >
-                                  <span>Verify</span>
-                                  <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
-                                </a>
-                              )}
+                    )}
+
+                    {msg.responseMeta && msg.responseMeta.citations.length > 0 && (
+                      <div className="mt-2.5 pt-2 border-t border-gray-700/80 space-y-1.5">
+                        <div className="text-[10px] font-bold text-emerald-400 flex items-center gap-1 uppercase tracking-wider">
+                          <BookOpen className="w-3 h-3" aria-hidden="true" />
+                          <span>Sources:</span>
+                        </div>
+
+                        {msg.responseMeta.citations.map((c, i) => {
+                          const safeHref = sanitizeHttpUrl(c.sourceUrl);
+
+                          return (
+                            <div
+                              key={i}
+                              className="text-[11px] text-gray-300 bg-gray-900/80 p-2 rounded-lg border border-gray-800 space-y-0.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-semibold text-gray-100 truncate">
+                                  {c.title}{c.section ? ` · ${c.section}` : ''}
+                                </span>
+
+                                {safeHref && (
+                                  <a
+                                    href={safeHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-blue-400 hover:underline flex items-center gap-0.5 shrink-0"
+                                  >
+                                    <span>Verify</span>
+                                    <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
+                                  </a>
+                                )}
+                              </div>
+
+                              <p className="text-[10px] text-gray-400 line-clamp-2">
+                                {c.excerpt}
+                              </p>
                             </div>
-                            <p className="text-[10px] text-gray-400 line-clamp-2">{c.excerpt}</p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                          );
+                        })}
+                      </div>
+                    )}
 
-                  {msg.responseMeta?.blocked && (
-                    <div className="mt-1.5 text-[11px] text-red-400 flex items-center gap-1 font-semibold">
-                      <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Security Policy Enforced</span>
-                    </div>
-                  )}
+                    {msg.responseMeta?.blocked && (
+                      <div className="mt-1.5 text-[11px] text-red-400 flex items-center gap-1 font-semibold">
+                        <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Security Policy Enforced</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <span className="text-[10px] text-gray-400 mt-1 px-1">
+                    {msg.timestamp}
+                  </span>
                 </div>
-                <span className="text-[10px] text-gray-400 mt-1 px-1">{msg.timestamp}</span>
-              </div>
-            ))}
+              ))}
 
-            {isTyping && (
-              <div
-                role="status"
-                aria-live="polite"
-                aria-label="Assistant is thinking"
-                className="flex items-center gap-3 text-xs text-gray-200 bg-gray-800/80 p-3 rounded-xl w-56 border border-gray-700/80"
-              >
-                <span className="flex items-center gap-1" aria-hidden="true">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-400 ai-thinking-dot"></span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 ai-thinking-dot"></span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-purple-400 ai-thinking-dot"></span>
-                </span>
-                <span className="ai-status-shimmer rounded">Thinking…</span>
-              </div>
-            )}
-            <div ref={messagesEndRef} />
-          </div>
-)}
+              {isTyping && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  aria-label="Assistant is thinking"
+                  className="flex items-center gap-3 text-xs text-gray-200 bg-gray-800/80 p-3 rounded-xl w-56 border border-gray-700/80"
+                >
+                  <span className="flex items-center gap-1" aria-hidden="true">
+                    <span className="w-1.5 h-1.5 rounded-full bg-blue-400 ai-thinking-dot"></span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 ai-thinking-dot"></span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-purple-400 ai-thinking-dot"></span>
+                  </span>
+                  <span className="ai-status-shimmer rounded">Thinking…</span>
+                </div>
+              )}
+
+              <div ref={messagesEndRef} />
+            </div>
+          )}
+
           <div className="px-3 py-2 bg-gray-900/90 border-t border-gray-800 flex flex-wrap items-center gap-1.5 text-[11px]">
-           <button
-  type="button"
-  onClick={() => { setInput('What is UpToSkills?'); inputRef.current?.focus(); }}
-  className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
->
-  What is UpToSkills?
-</button>
             <button
-  type="button"
-  onClick={() => { setInput('How can I find internship opportunities?'); inputRef.current?.focus(); }}
-  className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
->
-  Internships
-</button>
+              type="button"
+              onClick={() => {
+                setInput('What is UpToSkills?');
+                inputRef.current?.focus();
+              }}
+              className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
+            >
+              What is UpToSkills?
+            </button>
+
             <button
-  type="button"
-  onClick={() => { setInput('What learning resources are available?'); inputRef.current?.focus(); }}
-  className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
->
-  Learning Resources
-</button>
+              type="button"
+              onClick={() => {
+                setInput('How can I find internship opportunities?');
+                inputRef.current?.focus();
+              }}
+              className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
+            >
+              Internships
+            </button>
+
             <button
-  type="button"
-  onClick={() => { setInput('How do I access my dashboard?'); inputRef.current?.focus(); }}
-  className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
->
-  Dashboard
-</button>
+              type="button"
+              onClick={() => {
+                setInput('What learning resources are available?');
+                inputRef.current?.focus();
+              }}
+              className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
+            >
+              Learning Resources
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setInput('How do I access my dashboard?');
+                inputRef.current?.focus();
+              }}
+              className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
+            >
+              Dashboard
+            </button>
           </div>
 
-         <form
-  onSubmit={handleSend}
-  className="p-3 bg-[#1f2937] border-t border-gray-700 flex items-center gap-2"
->
-  <label htmlFor="public-ai-input" className="sr-only">
-    Ask the UpToSkills AI Assistant
-  </label>
+          <form
+            onSubmit={handleSend}
+            className="p-3 bg-[#1f2937] border-t border-gray-700 flex items-center gap-2"
+          >
+            <label htmlFor="public-ai-input" className="sr-only">
+              Ask the UpToSkills AI Assistant
+            </label>
 
-  <input
-    id="public-ai-input"
-    ref={inputRef}
-    type="text"
-    maxLength={4000}
-    value={input}
-    onChange={e => setInput(e.target.value)}
-    disabled={isTyping}
-    placeholder="Ask anything (Python, AI, internships, resumes)..."
-    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 disabled:opacity-50"
-  />
+            <input
+              id="public-ai-input"
+              ref={inputRef}
+              type="text"
+              maxLength={4000}
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              disabled={isTyping}
+              placeholder="Ask anything (Python, AI, internships, resumes)..."
+              className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 disabled:opacity-50"
+            />
 
-  <button
-    type="button"
-    onClick={toggleVoiceInput}
-    disabled={isTyping}
-    title={isListening ? 'Stop voice input' : 'Start voice input'}
-    aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
-    aria-pressed={isListening}
-    className={`p-2 sm:p-2.5 rounded-xl text-white transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center ${
-      isListening
-        ? 'bg-red-600 hover:bg-red-500 animate-pulse'
-        : 'bg-gray-700 hover:bg-gray-600'
-    }`}
-  >
-    {isListening ? (
-      <MicOff className="w-4 h-4" />
-    ) : (
-      <Mic className="w-4 h-4" />
-    )}
-  </button>
+            <button
+              type="button"
+              onClick={toggleVoiceInput}
+              disabled={isTyping}
+              title={isListening ? 'Stop voice input' : 'Start voice input'}
+              aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
+              aria-pressed={isListening}
+              className={`p-2 sm:p-2.5 rounded-xl text-white transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center ${
+                isListening
+                  ? 'bg-red-600 hover:bg-red-500 animate-pulse'
+                  : 'bg-gray-700 hover:bg-gray-600'
+              }`}
+            >
+              {isListening ? (
+                <MicOff className="w-4 h-4" />
+              ) : (
+                <Mic className="w-4 h-4" />
+              )}
+            </button>
 
-  {isTyping ? (
-    <button
-      type="button"
-      onClick={handleStop}
-      className="p-2 sm:p-2.5 rounded-xl bg-red-600 text-white hover:bg-red-500 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
-      aria-label="Stop response generation"
-    >
-      <Square className="w-4 h-4" />
-    </button>
-  ) : (
-    <button
-      type="submit"
-      disabled={!input.trim()}
-      className="p-2 sm:p-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
-      aria-label="Send query"
-    >
-      <Send className="w-4 h-4" />
-    </button>
-  )}
-</form>
+            {isTyping ? (
+              <button
+                type="button"
+                onClick={handleStop}
+                className="p-2 sm:p-2.5 rounded-xl bg-red-600 text-white hover:bg-red-500 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
+                aria-label="Stop response generation"
+              >
+                <Square className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!input.trim()}
+                className="p-2 sm:p-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
+                aria-label="Send query"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            )}
+          </form>
         </div>
       )}
     </div>
