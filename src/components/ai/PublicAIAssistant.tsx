@@ -601,7 +601,11 @@ const panelWidth = Math.min(520, viewport.width - 16);
       onClick={() => setShowHistory(prev => !prev)}
       title="Chat History"
       aria-label="Chat History"
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 text-slate-800 dark:text-white hover:opacity-70 transition-opacity"
+      className={`w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 transition-colors ${
+        showHistory
+          ? 'text-blue-500'
+          : 'text-slate-800 dark:text-white hover:text-blue-500'
+      }`}
     >
       <History className="w-4 h-4" />
     </button>
@@ -612,7 +616,7 @@ const panelWidth = Math.min(520, viewport.width - 16);
       onClick={handleDownloadChat}
       title="Download Chat"
       aria-label="Download Chat"
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 text-slate-800 dark:text-white hover:opacity-70 transition-opacity"
+      className="w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
     >
       <Download className="w-4 h-4" />
     </button>
@@ -629,7 +633,7 @@ const panelWidth = Math.min(520, viewport.width - 16);
       }}
       title="New Chat"
       aria-label="New Chat"
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 text-slate-800 dark:text-white hover:opacity-70 transition-opacity"
+      className="w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
     >
       <Plus className="w-4 h-4" />
     </button>
@@ -640,7 +644,7 @@ const panelWidth = Math.min(520, viewport.width - 16);
       onClick={drag.moveToCenter}
       title="Move assistant to center"
       aria-label="Move assistant to center"
-      className="h-9 px-2 rounded-lg bg-transparent border-0 text-xs font-medium text-slate-800 dark:text-white hover:opacity-70 transition-opacity"
+      className="h-9 px-2 rounded-lg bg-transparent border-0 text-xs font-medium text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
     >
       Center
     </button>
@@ -651,7 +655,7 @@ const panelWidth = Math.min(520, viewport.width - 16);
       onClick={drag.moveToCorner}
       title="Move assistant to corner"
       aria-label="Move assistant to corner"
-      className="h-9 px-2 rounded-lg bg-transparent border-0 text-xs font-medium text-slate-800 dark:text-white hover:opacity-70 transition-opacity"
+      className="h-9 px-2 rounded-lg bg-transparent border-0 text-xs font-medium text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
     >
       Corner
     </button>
@@ -662,7 +666,7 @@ const panelWidth = Math.min(520, viewport.width - 16);
       onClick={() => setIsOpen(false)}
       title="Close AI Assistant"
       aria-label="Close AI Assistant"
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 text-slate-800 dark:text-white hover:opacity-70 transition-opacity"
+      className="w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
     >
       <X className="w-5 h-5" />
     </button>
