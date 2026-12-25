@@ -458,13 +458,19 @@ const activeChatIdRef = useRef<string | null>(null);
             </div>
 
             
+
 <div className="flex items-center gap-1 shrink-0">
   <button
     type="button"
     onClick={() => setShowHistory(prev => !prev)}
     title="Chat History"
     aria-label="Chat History"
-    className="public-ai-header-action p-2 rounded-lg"
+    style={{
+      color: '#ffffff',
+      backgroundColor: '#334155',
+      border: '1px solid #475569'
+    }}
+    className="p-2 rounded-lg hover:opacity-80 transition-opacity"
   >
     <History className="w-4 h-4" />
   </button>
@@ -480,7 +486,12 @@ const activeChatIdRef = useRef<string | null>(null);
     }}
     title="New Chat"
     aria-label="New Chat"
-    className="public-ai-header-action p-2 rounded-lg"
+    style={{
+      color: '#ffffff',
+      backgroundColor: '#334155',
+      border: '1px solid #475569'
+    }}
+    className="p-2 rounded-lg hover:opacity-80 transition-opacity"
   >
     <Plus className="w-4 h-4" />
   </button>
@@ -490,7 +501,12 @@ const activeChatIdRef = useRef<string | null>(null);
     onClick={drag.moveToCenter}
     title="Move assistant to center"
     aria-label="Move assistant to center"
-    className="public-ai-header-action px-2 py-2 rounded-lg text-xs font-medium"
+    style={{
+      color: '#ffffff',
+      backgroundColor: '#334155',
+      border: '1px solid #475569'
+    }}
+    className="px-2 py-2 rounded-lg text-xs font-medium hover:opacity-80 transition-opacity"
   >
     Center
   </button>
@@ -500,7 +516,12 @@ const activeChatIdRef = useRef<string | null>(null);
     onClick={drag.moveToCorner}
     title="Move assistant to corner"
     aria-label="Move assistant to corner"
-    className="public-ai-header-action px-2 py-2 rounded-lg text-xs font-medium"
+    style={{
+      color: '#ffffff',
+      backgroundColor: '#334155',
+      border: '1px solid #475569'
+    }}
+    className="px-2 py-2 rounded-lg text-xs font-medium hover:opacity-80 transition-opacity"
   >
     Corner
   </button>
@@ -508,12 +529,19 @@ const activeChatIdRef = useRef<string | null>(null);
   <button
     type="button"
     onClick={() => setIsOpen(false)}
-    className="public-ai-header-action p-2 rounded-lg"
+    title="Close AI Assistant"
     aria-label="Close AI Assistant"
+    style={{
+      color: '#ffffff',
+      backgroundColor: '#334155',
+      border: '1px solid #475569'
+    }}
+    className="p-2 rounded-lg hover:opacity-80 transition-opacity"
   >
     <X className="w-5 h-5" />
   </button>
 </div>
+
 </div>
 {showHistory ? (
   <div className="flex-1 overflow-y-auto p-4 bg-[#111827]/80">
