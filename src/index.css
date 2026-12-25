@@ -510,3 +510,49 @@ html.light .ai-assistant-glass input::placeholder,
 html.light .ai-assistant-glass textarea::placeholder {
   color: #64748b !important;
 }
+
+/* PUBLIC AI ASSISTANT - LIGHT MODE VISIBILITY FIX */
+
+html.light [role="dialog"][aria-label="UpToSkills AI Assistant"] {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Assistant header */
+html.light [role="dialog"][aria-label="UpToSkills AI Assistant"] > div:first-child {
+  background: linear-gradient(135deg, #eff6ff, #e0e7ff) !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Assistant header text */
+html.light [role="dialog"][aria-label="UpToSkills AI Assistant"] > div:first-child .text-white {
+  color: #0f172a !important;
+}
+
+/* Assistant response messages */
+html.light [role="dialog"] [class*="from-[#243247]"] {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+/* Chat input area */
+html.light [role="dialog"] form {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.light [role="dialog"] form input {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.light [role="dialog"] form input::placeholder {
+  color: #64748b !important;
+}
+
+/* Chat history */
+html.light [role="dialog"] [class*="bg-gray-800"] {
+  color: #0f172a;
+}
