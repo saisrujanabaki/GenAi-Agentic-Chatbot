@@ -2,21 +2,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ChevronDown,
-  Menu,
-  X,
-  GraduationCap,
-  Briefcase,
-  Trophy,
-  Moon,
-  Sun,
-  Search,
-  Bell,
-  MessageSquare,
-  LogIn,
-  Coins,
-  User,
-  LogOut
+  ChevronDown, Menu, X, GraduationCap, Briefcase, Trophy,
+  Moon, Sun, Search, Bell, MessageSquare, LogIn, Coins,
+  User, LogOut
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuthSession } from '../../context/AuthContext';
@@ -40,8 +28,8 @@ export const PublicHeader: React.FC = () => {
     setNotificationsOpen(false);
   };
 
-  const openDropdown = (name: string) => {
-    setActiveDropdown(name);
+  const toggleDropdown = (name: string) => {
+    setActiveDropdown(prev => prev === name ? null : name);
   };
 
   useEffect(() => {
@@ -53,15 +41,11 @@ export const PublicHeader: React.FC = () => {
     };
 
     window.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-
     if (searchQuery.trim()) {
       navigate(`/homejobs?search=${encodeURIComponent(searchQuery.trim())}`);
     }
@@ -75,39 +59,39 @@ export const PublicHeader: React.FC = () => {
   };
 
   const dropdownClass =
-    'absolute top-full left-0 w-56 rounded-xl bg-[#1f2937] border border-gray-700 shadow-xl p-2 z-[10001] pointer-events-auto';
+    'absolute top-full left-0 mt-2 w-56 rounded-xl bg-[#1f2937] border border-gray-700 shadow-xl p-2 z-[10001]';
 
   const dropdownLinkClass =
-    'block px-3 py-2 rounded-lg text-sm text-gray-200 hover:bg-gray-800 cursor-pointer pointer-events-auto';
+    'block px-3 py-2 rounded-lg text-sm text-gray-200 hover:bg-gray-800 cursor-pointer';
 
-  const dropdownWrapperClass = 'relative';
+  const renderDropdownButton = (name: string, label: string) => (
+    <button
+      type="button"
+      aria-haspopup="true"
+      aria-expanded={activeDropdown === name}
+      onClick={() => toggleDropdown(name)}
+      className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-md hover:bg-gray-800/30 transition-colors"
+    >
+      {label}
+      <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${activeDropdown === name ? 'rotate-180' : ''}`} />
+    </button>
+  );
 
   return (
     <header className="fixed top-0 left-0 right-0 z-[10000] h-[65px] bg-[#111827] border-b border-[#1f2937] shadow-md">
       <SkipLink />
 
       <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-
-        {/* Brand Logo */}
-        <Link
-          to="/"
-          className="flex items-center gap-2.5 shrink-0"
-          onClick={closeDropdowns}
-        >
+        <Link to="/" className="flex items-center gap-2.5 shrink-0" onClick={closeDropdowns}>
           <BrandLogo className="w-[118px] sm:w-[145px]" priority />
         </Link>
 
-        {/* Search / Desktop Navigation */}
         {user ? (
-          <form
-            onSubmit={handleSearchSubmit}
-            className="hidden md:flex flex-1 max-w-md items-center relative"
-          >
+          <form onSubmit={handleSearchSubmit} className="hidden md:flex flex-1 max-w-md items-center relative">
             <div className="relative w-full">
               <label htmlFor="header-search-input" className="sr-only">
                 Search opportunities, profiles, and leagues
               </label>
-
               <input
                 id="header-search-input"
                 type="text"
@@ -116,36 +100,15 @@ export const PublicHeader: React.FC = () => {
                 onChange={e => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-4 py-2 rounded-xl bg-[#1f2937]/90 border border-gray-700/80 text-xs sm:text-sm text-gray-200 placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all shadow-inner"
               />
-
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
             </div>
           </form>
         ) : (
-          <nav
-            aria-label="Main navigation"
-            className="hidden lg:flex items-center gap-1 xl:gap-2"
-          >
+          <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-1 xl:gap-2">
 
             {/* LEAGUES */}
-            <div
-              className={dropdownWrapperClass}
-              onMouseEnter={() => openDropdown('leagues')}
-            >
-              <button
-                type="button"
-                aria-haspopup="true"
-                aria-expanded={activeDropdown === 'leagues'}
-                onClick={() =>
-                  setActiveDropdown(prev =>
-                    prev === 'leagues' ? null : 'leagues'
-                  )
-                }
-                className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-md hover:bg-gray-800/30 transition-colors"
-              >
-                Leagues
-                <ChevronDown className="w-4 h-4 text-gray-400" />
-              </button>
-
+            <div className="relative">
+              {renderDropdownButton('leagues', 'Leagues')}
               {activeDropdown === 'leagues' && (
                 <div className={dropdownClass}>
                   <Link to="/leagues" onClick={closeDropdowns} className={dropdownLinkClass}>
@@ -157,47 +120,20 @@ export const PublicHeader: React.FC = () => {
                       </div>
                     </div>
                   </Link>
-
                   <Link to="/arena" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">Arena (Coding)</div>
                     <div className="text-xs text-gray-400">Daily interview problems</div>
                   </Link>
-
-                  <Link to="/hackathons" onClick={closeDropdowns} className={dropdownLinkClass}>
-                    Hackathons
-                  </Link>
-
-                  <Link to="/awards" onClick={closeDropdowns} className={dropdownLinkClass}>
-                    Annual Awards
-                  </Link>
-
-                  <Link to="/startupthon" onClick={closeDropdowns} className={dropdownLinkClass}>
-                    Startupthon
-                  </Link>
+                  <Link to="/hackathons" onClick={closeDropdowns} className={dropdownLinkClass}>Hackathons</Link>
+                  <Link to="/awards" onClick={closeDropdowns} className={dropdownLinkClass}>Annual Awards</Link>
+                  <Link to="/startupthon" onClick={closeDropdowns} className={dropdownLinkClass}>Startupthon</Link>
                 </div>
               )}
             </div>
 
             {/* JOBS */}
-            <div
-              className={dropdownWrapperClass}
-              onMouseEnter={() => openDropdown('jobs')}
-            >
-              <button
-                type="button"
-                aria-haspopup="true"
-                aria-expanded={activeDropdown === 'jobs'}
-                onClick={() =>
-                  setActiveDropdown(prev =>
-                    prev === 'jobs' ? null : 'jobs'
-                  )
-                }
-                className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-md hover:bg-gray-800/30 transition-colors"
-              >
-                Jobs
-                <ChevronDown className="w-4 h-4 text-gray-400" />
-              </button>
-
+            <div className="relative">
+              {renderDropdownButton('jobs', 'Jobs')}
               {activeDropdown === 'jobs' && (
                 <div className={dropdownClass}>
                   <Link to="/intern-with-uptoskills" onClick={closeDropdowns} className={dropdownLinkClass}>
@@ -209,51 +145,28 @@ export const PublicHeader: React.FC = () => {
                       </div>
                     </div>
                   </Link>
-
                   <Link to="/homejobs" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">Browse All Jobs</div>
                     <div className="text-xs text-gray-400">Freshers & apprentice roles</div>
                   </Link>
-
                   <Link to="/jobflow" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">JobFlow Process</div>
                     <div className="text-xs text-gray-400">Hiring step-by-step</div>
                   </Link>
-
-                  <Link to="/job-fairs" onClick={closeDropdowns} className={dropdownLinkClass}>
-                    Job Fairs & Drives
-                  </Link>
+                  <Link to="/job-fairs" onClick={closeDropdowns} className={dropdownLinkClass}>Job Fairs & Drives</Link>
                 </div>
               )}
             </div>
 
             {/* COMPETE */}
-            <div
-              className={dropdownWrapperClass}
-              onMouseEnter={() => openDropdown('compete')}
-            >
-              <button
-                type="button"
-                aria-haspopup="true"
-                aria-expanded={activeDropdown === 'compete'}
-                onClick={() =>
-                  setActiveDropdown(prev =>
-                    prev === 'compete' ? null : 'compete'
-                  )
-                }
-                className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-md hover:bg-gray-800/30 transition-colors"
-              >
-                Compete
-                <ChevronDown className="w-4 h-4 text-gray-400" />
-              </button>
-
+            <div className="relative">
+              {renderDropdownButton('compete', 'Compete')}
               {activeDropdown === 'compete' && (
                 <div className={dropdownClass}>
                   <Link to="/events" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">All Competitions</div>
                     <div className="text-xs text-gray-400">Hackathons & CTFs</div>
                   </Link>
-
                   <Link to="/dashboard" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">Registered Events</div>
                     <div className="text-xs text-gray-400">Track registrations</div>
@@ -263,37 +176,18 @@ export const PublicHeader: React.FC = () => {
             </div>
 
             {/* DISCOVER */}
-            <div
-              className={dropdownWrapperClass}
-              onMouseEnter={() => openDropdown('discover')}
-            >
-              <button
-                type="button"
-                aria-haspopup="true"
-                aria-expanded={activeDropdown === 'discover'}
-                onClick={() =>
-                  setActiveDropdown(prev =>
-                    prev === 'discover' ? null : 'discover'
-                  )
-                }
-                className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-md hover:bg-gray-800/30 transition-colors"
-              >
-                Discover
-                <ChevronDown className="w-4 h-4 text-gray-400" />
-              </button>
-
+            <div className="relative">
+              {renderDropdownButton('discover', 'Discover')}
               {activeDropdown === 'discover' && (
                 <div className={dropdownClass}>
                   <Link to="/blog" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">Articles & Blogs</div>
                     <div className="text-xs text-gray-400">Industry career guides</div>
                   </Link>
-
                   <Link to="/ai-interview" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">AI Interview</div>
                     <div className="text-xs text-gray-400">Real-time mock interviews</div>
                   </Link>
-
                   <Link to="/ai-resume-builder" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">AI Resume Builder</div>
                     <div className="text-xs text-gray-400">ATS formatting tool</div>
@@ -306,28 +200,22 @@ export const PublicHeader: React.FC = () => {
 
         {/* RIGHT ACTION CONTROLS */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-
           {user ? (
             <>
-              {/* Coins */}
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 font-bold text-xs">
                 <Coins className="w-3.5 h-3.5 text-amber-400" />
                 <span>{user.coins ?? 0}</span>
               </div>
 
-              {/* Theme */}
               <button
                 type="button"
                 onClick={toggleTheme}
                 aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
                 className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
               >
-                {theme === 'dark'
-                  ? <Moon className="w-4 h-4 text-blue-400" />
-                  : <Sun className="w-4 h-4 text-amber-400" />}
+                {theme === 'dark' ? <Moon className="w-4 h-4 text-blue-400" /> : <Sun className="w-4 h-4 text-amber-400" />}
               </button>
 
-              {/* Notifications */}
               <div className="relative">
                 <button
                   type="button"
@@ -346,23 +234,18 @@ export const PublicHeader: React.FC = () => {
                 {notificationsOpen && (
                   <div className="absolute right-0 top-full mt-2 w-64 rounded-xl bg-[#1f2937] border border-gray-700 shadow-2xl p-3.5 z-[10001]">
                     <div className="text-xs font-bold text-white">Notifications</div>
-                    <p className="mt-1.5 text-[11px] text-gray-400">
-                      No new notifications right now.
-                    </p>
+                    <p className="mt-1.5 text-[11px] text-gray-400">No new notifications right now.</p>
                     <Link
                       to={user.role === 'intern' || user.role === 'admin' ? '/interns-os/notifications' : '/dashboard'}
                       onClick={closeDropdowns}
                       className="mt-2.5 inline-block text-[11px] font-semibold text-blue-400 hover:underline"
                     >
-                      {user.role === 'intern' || user.role === 'admin'
-                        ? 'Open notification center'
-                        : 'Go to dashboard'}
+                      {user.role === 'intern' || user.role === 'admin' ? 'Open notification center' : 'Go to dashboard'}
                     </Link>
                   </div>
                 )}
               </div>
 
-              {/* Assistant */}
               <Link
                 to={user.role === 'intern' ? '/interns-os/assistant' : '/assistant'}
                 className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
@@ -372,8 +255,7 @@ export const PublicHeader: React.FC = () => {
                 <MessageSquare className="w-4 h-4" />
               </Link>
 
-              {/* Profile */}
-              <div className="relative" onMouseLeave={() => setUserDropdownOpen(false)}>
+              <div className="relative">
                 <button
                   type="button"
                   onClick={() => {
@@ -408,17 +290,14 @@ export const PublicHeader: React.FC = () => {
                       <div className="text-xs font-bold text-white truncate">{user.name}</div>
                       <div className="text-[10px] text-gray-400 truncate">{user.email}</div>
                     </div>
-
                     <Link to="/dashboard" onClick={closeDropdowns} className="flex items-center gap-2 px-3 py-2 rounded-lg text-gray-200 hover:bg-gray-800 hover:text-white">
                       <User className="w-3.5 h-3.5 text-blue-400" />
                       <span>My Dashboard</span>
                     </Link>
-
                     <Link to="/interns-os/dashboard" onClick={closeDropdowns} className="flex items-center gap-2 px-3 py-2 rounded-lg text-gray-200 hover:bg-gray-800 hover:text-white">
                       <GraduationCap className="w-3.5 h-3.5 text-orange-400" />
                       <span>Interns OS Portal</span>
                     </Link>
-
                     <button
                       type="button"
                       onClick={handleLogout}
@@ -448,9 +327,7 @@ export const PublicHeader: React.FC = () => {
                 aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
                 className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
               >
-                {theme === 'dark'
-                  ? <Moon className="w-4 h-4 text-blue-400" />
-                  : <Sun className="w-4 h-4 text-amber-400" />}
+                {theme === 'dark' ? <Moon className="w-4 h-4 text-blue-400" /> : <Sun className="w-4 h-4 text-amber-400" />}
               </button>
 
               <Link
@@ -463,7 +340,6 @@ export const PublicHeader: React.FC = () => {
             </>
           )}
 
-          {/* Enterprise */}
           <Link
             to="/forcorporate"
             className="hidden sm:inline-flex px-4 py-1.5 rounded-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold shadow-md shadow-orange-600/30 transition-colors whitespace-nowrap"
@@ -471,7 +347,6 @@ export const PublicHeader: React.FC = () => {
             For Enterprise
           </Link>
 
-          {/* Mobile Menu Button */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen(prev => !prev)}
@@ -479,9 +354,7 @@ export const PublicHeader: React.FC = () => {
             className="lg:hidden p-2 rounded-lg text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
             aria-label="Toggle navigation menu"
           >
-            {mobileMenuOpen
-              ? <X className="w-6 h-6" />
-              : <Menu className="w-6 h-6" />}
+            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
         </div>
       </div>
@@ -490,10 +363,7 @@ export const PublicHeader: React.FC = () => {
       {mobileMenuOpen && (
         <div className="lg:hidden fixed inset-x-0 top-[65px] bottom-0 bg-[#111827] border-t border-gray-800 overflow-y-auto p-4 z-[10000]">
           <div className="flex flex-col gap-2 pb-8">
-
-            <Link to="/" onClick={() => setMobileMenuOpen(false)} className="px-4 py-3 rounded-xl bg-gray-800/40 text-white font-semibold text-base">
-              Home
-            </Link>
+            <Link to="/" onClick={() => setMobileMenuOpen(false)} className="px-4 py-3 rounded-xl bg-gray-800/40 text-white font-semibold text-base">Home</Link>
 
             <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="px-4 py-3 rounded-xl bg-blue-950/40 border border-blue-800 text-blue-300 font-semibold text-base flex items-center justify-between">
               <span>User Dashboard</span>
@@ -530,13 +400,8 @@ export const PublicHeader: React.FC = () => {
               </div>
             </div>
 
-            <Link to="/blog" onClick={() => setMobileMenuOpen(false)} className="px-4 py-3 rounded-xl bg-gray-800/40 text-gray-200 font-semibold text-base">
-              Articles & Blogs
-            </Link>
-
-            <Link to="/support" onClick={() => setMobileMenuOpen(false)} className="px-4 py-3 rounded-xl bg-gray-800/40 text-gray-200 font-semibold text-base">
-              Help & Support
-            </Link>
+            <Link to="/blog" onClick={() => setMobileMenuOpen(false)} className="px-4 py-3 rounded-xl bg-gray-800/40 text-gray-200 font-semibold text-base">Articles & Blogs</Link>
+            <Link to="/support" onClick={() => setMobileMenuOpen(false)} className="px-4 py-3 rounded-xl bg-gray-800/40 text-gray-200 font-semibold text-base">Help & Support</Link>
 
             <Link to="/interns-os/dashboard" onClick={() => setMobileMenuOpen(false)} className="px-4 py-3 rounded-xl bg-blue-950/80 border border-blue-700/60 text-blue-300 font-semibold text-base flex items-center justify-between">
               <span>Go to Interns OS</span>
