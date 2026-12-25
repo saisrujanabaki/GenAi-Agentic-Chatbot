@@ -566,24 +566,25 @@ const panelWidth = Math.min(520, viewport.width - 16);
           className="w-[calc(100vw-1rem)] sm:w-[650px] max-w-[min(650px,calc(100vw-1rem))] h-[min(560px,calc(100dvh-5.5rem))] rounded-2xl bg-[#1f2937] border border-gray-700 shadow-2xl flex flex-col overflow-hidden"
           style={{ transform: `translate(${panelOffsetX}px, ${panelOffsetY}px)` }}
         >
-         <div
+        ```tsx
+<div
   onPointerDown={(e) => {
     if ((e.target as HTMLElement).closest('button')) return;
     drag.startDrag(e);
   }}
-  className="bg-gradient-to-r from-slate-950 via-blue-900/80 to-indigo-950 px-3 py-3 border-b border-blue-500/20 flex items-center justify-between gap-2 shadow-lg shadow-blue-950/20"
+  className="bg-gradient-to-r from-slate-950 via-blue-900/80 to-indigo-950 p-4 sm:p-5 border-b border-blue-500/20 flex items-center justify-between gap-3 shadow-lg shadow-blue-950/20"
 >
   {/* Logo and assistant name */}
-  <div className="flex items-center gap-2 min-w-0">
-    <BrandLogo className="w-[76px] shrink-0 rounded" />
+  <div className="flex items-center gap-2.5 min-w-0">
+    <BrandLogo className="w-[96px] shrink-0 rounded" />
 
     <div className="min-w-0">
-      <div className="text-sm font-bold text-white flex items-center gap-1">
-        <span>UpToSkills AI</span>
+      <div className="text-sm font-bold text-white flex items-center gap-1.5 truncate">
+        <span className="truncate">UpToSkills AI</span>
         <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
       </div>
 
-      <div className="text-[10px] text-gray-300 flex items-center gap-1">
+      <div className="text-[10px] sm:text-[11px] text-gray-300 flex items-center gap-1 truncate">
         <Cpu className="w-3 h-3 text-blue-400 shrink-0" />
         <span className="truncate">
           {providerStatus.providerName} · {providerStatus.model}
@@ -592,28 +593,34 @@ const panelWidth = Math.min(520, viewport.width - 16);
     </div>
   </div>
 
-  {/* Action buttons */}
+  {/* Header buttons */}
   <div className="flex items-center gap-1 shrink-0">
+
+    {/* History */}
     <button
       type="button"
       onClick={() => setShowHistory(prev => !prev)}
       title="Chat History"
       aria-label="Chat History"
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-slate-700 text-white border border-slate-500 hover:bg-slate-600"
+      style={{ backgroundColor: '#334155', color: '#ffffff', border: '1px solid #64748b' }}
+      className="w-9 h-9 flex items-center justify-center rounded-lg text-white hover:opacity-80 transition-opacity"
     >
       <History className="w-4 h-4" />
     </button>
 
+    {/* Download */}
     <button
       type="button"
       onClick={handleDownloadChat}
       title="Download Chat"
       aria-label="Download Chat"
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-slate-700 text-white border border-slate-500 hover:bg-slate-600"
+      style={{ backgroundColor: '#334155', color: '#ffffff', border: '1px solid #64748b' }}
+      className="w-9 h-9 flex items-center justify-center rounded-lg text-white hover:opacity-80 transition-opacity"
     >
       <Download className="w-4 h-4" />
     </button>
 
+    {/* New Chat */}
     <button
       type="button"
       onClick={() => {
@@ -625,43 +632,51 @@ const panelWidth = Math.min(520, viewport.width - 16);
       }}
       title="New Chat"
       aria-label="New Chat"
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-slate-700 text-white border border-slate-500 hover:bg-slate-600"
+      style={{ backgroundColor: '#334155', color: '#ffffff', border: '1px solid #64748b' }}
+      className="w-9 h-9 flex items-center justify-center rounded-lg text-white hover:opacity-80 transition-opacity"
     >
       <Plus className="w-4 h-4" />
     </button>
 
+    {/* Center */}
     <button
       type="button"
       onClick={drag.moveToCenter}
-      title="Move to center"
-      aria-label="Move to center"
-      className="h-9 px-2 rounded-lg text-xs font-medium bg-slate-700 text-white border border-slate-500 hover:bg-slate-600"
+      title="Move assistant to center"
+      aria-label="Move assistant to center"
+      style={{ backgroundColor: '#334155', color: '#ffffff', border: '1px solid #64748b' }}
+      className="h-9 px-2 rounded-lg text-xs font-medium text-white hover:opacity-80 transition-opacity"
     >
       Center
     </button>
 
+    {/* Corner */}
     <button
       type="button"
       onClick={drag.moveToCorner}
-      title="Move to corner"
-      aria-label="Move to corner"
-      className="h-9 px-2 rounded-lg text-xs font-medium bg-slate-700 text-white border border-slate-500 hover:bg-slate-600"
+      title="Move assistant to corner"
+      aria-label="Move assistant to corner"
+      style={{ backgroundColor: '#334155', color: '#ffffff', border: '1px solid #64748b' }}
+      className="h-9 px-2 rounded-lg text-xs font-medium text-white hover:opacity-80 transition-opacity"
     >
       Corner
     </button>
 
+    {/* Close */}
     <button
       type="button"
       onClick={() => setIsOpen(false)}
       title="Close AI Assistant"
       aria-label="Close AI Assistant"
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-slate-700 text-white border border-slate-500 hover:bg-red-600"
+      style={{ backgroundColor: '#334155', color: '#ffffff', border: '1px solid #64748b' }}
+      className="w-9 h-9 flex items-center justify-center rounded-lg text-white hover:bg-red-600 transition-colors"
     >
       <X className="w-5 h-5" />
     </button>
+
   </div>
 </div>
-
+```
           {showHistory ? (
             <div className="flex-1 overflow-y-auto p-4 bg-[#111827]/80">
               <div className="flex items-center justify-between mb-4">
