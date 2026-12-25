@@ -22,6 +22,8 @@ export const PublicHeader: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
   const { session: user } = useAuthSession();
 
+  const isLight = theme === 'light';
+
   const closeDropdowns = () => {
     setActiveDropdown(null);
     setUserDropdownOpen(false);
@@ -58,11 +60,18 @@ export const PublicHeader: React.FC = () => {
     navigate('/');
   };
 
-  const dropdownClass =
-    'absolute top-full left-0 mt-2 w-56 rounded-xl bg-[#1f2937] border border-gray-700 shadow-xl p-2 z-[10001]';
+  // Theme-aware dropdown styling shared by all four menus
+  const dropdownClass = isLight
+    ? 'absolute top-full left-0 mt-2 w-56 rounded-xl bg-white border border-gray-200 shadow-xl p-2 z-[10001]'
+    : 'absolute top-full left-0 mt-2 w-56 rounded-xl bg-[#1f2937] border border-gray-700 shadow-xl p-2 z-[10001]';
 
-  const dropdownLinkClass =
-    'block px-3 py-2 rounded-lg text-sm text-gray-200 hover:bg-gray-800 cursor-pointer';
+  const dropdownLinkClass = isLight
+    ? 'block px-3 py-2 rounded-lg text-sm text-gray-900 hover:bg-gray-100 cursor-pointer transition-colors'
+    : 'block px-3 py-2 rounded-lg text-sm text-gray-200 hover:bg-gray-800 cursor-pointer transition-colors';
+
+  const descriptionClass = isLight
+    ? 'text-xs text-gray-600'
+    : 'text-xs text-gray-400';
 
   const renderDropdownButton = (name: string, label: string) => (
     <button
@@ -70,15 +79,27 @@ export const PublicHeader: React.FC = () => {
       aria-haspopup="true"
       aria-expanded={activeDropdown === name}
       onClick={() => toggleDropdown(name)}
-      className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-md hover:bg-gray-800/30 transition-colors"
+      className={`flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+        isLight
+          ? 'text-gray-800 hover:text-blue-700 hover:bg-gray-100'
+          : 'text-gray-300 hover:text-white hover:bg-gray-800/30'
+      }`}
     >
       {label}
-      <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${activeDropdown === name ? 'rotate-180' : ''}`} />
+      <ChevronDown
+        className={`w-4 h-4 transition-transform ${
+          isLight ? 'text-gray-600' : 'text-gray-400'
+        } ${activeDropdown === name ? 'rotate-180' : ''}`}
+      />
     </button>
   );
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-[10000] h-[65px] bg-[#111827] border-b border-[#1f2937] shadow-md">
+    <header className={`fixed top-0 left-0 right-0 z-[10000] h-[65px] border-b shadow-md ${
+      isLight
+        ? 'bg-white border-gray-200'
+        : 'bg-[#111827] border-[#1f2937]'
+    }`}>
       <SkipLink />
 
       <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
@@ -116,13 +137,13 @@ export const PublicHeader: React.FC = () => {
                       <Trophy className="w-4 h-4 text-purple-400" />
                       <div>
                         <div className="font-semibold">Explore Leagues</div>
-                        <div className="text-xs text-gray-400">Skill quests & XP</div>
+                        <div className={descriptionClass}>Skill quests & XP</div>
                       </div>
                     </div>
                   </Link>
                   <Link to="/arena" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">Arena (Coding)</div>
-                    <div className="text-xs text-gray-400">Daily interview problems</div>
+                    <div className={descriptionClass}>Daily interview problems</div>
                   </Link>
                   <Link to="/hackathons" onClick={closeDropdowns} className={dropdownLinkClass}>Hackathons</Link>
                   <Link to="/awards" onClick={closeDropdowns} className={dropdownLinkClass}>Annual Awards</Link>
@@ -141,17 +162,17 @@ export const PublicHeader: React.FC = () => {
                       <Briefcase className="w-4 h-4 text-orange-400" />
                       <div>
                         <div className="font-semibold">Intern With Us</div>
-                        <div className="text-xs text-gray-400">Live cohort opportunities</div>
+                        <div className={descriptionClass}>Live cohort opportunities</div>
                       </div>
                     </div>
                   </Link>
                   <Link to="/homejobs" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">Browse All Jobs</div>
-                    <div className="text-xs text-gray-400">Freshers & apprentice roles</div>
+                    <div className={descriptionClass}>Freshers & apprentice roles</div>
                   </Link>
                   <Link to="/jobflow" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">JobFlow Process</div>
-                    <div className="text-xs text-gray-400">Hiring step-by-step</div>
+                    <div className={descriptionClass}>Hiring step-by-step</div>
                   </Link>
                   <Link to="/job-fairs" onClick={closeDropdowns} className={dropdownLinkClass}>Job Fairs & Drives</Link>
                 </div>
@@ -165,11 +186,11 @@ export const PublicHeader: React.FC = () => {
                 <div className={dropdownClass}>
                   <Link to="/events" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">All Competitions</div>
-                    <div className="text-xs text-gray-400">Hackathons & CTFs</div>
+                    <div className={descriptionClass}>Hackathons & CTFs</div>
                   </Link>
                   <Link to="/dashboard" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">Registered Events</div>
-                    <div className="text-xs text-gray-400">Track registrations</div>
+                    <div className={descriptionClass}>Track registrations</div>
                   </Link>
                 </div>
               )}
@@ -182,15 +203,15 @@ export const PublicHeader: React.FC = () => {
                 <div className={dropdownClass}>
                   <Link to="/blog" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">Articles & Blogs</div>
-                    <div className="text-xs text-gray-400">Industry career guides</div>
+                    <div className={descriptionClass}>Industry career guides</div>
                   </Link>
                   <Link to="/ai-interview" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">AI Interview</div>
-                    <div className="text-xs text-gray-400">Real-time mock interviews</div>
+                    <div className={descriptionClass}>Real-time mock interviews</div>
                   </Link>
                   <Link to="/ai-resume-builder" onClick={closeDropdowns} className={dropdownLinkClass}>
                     <div className="font-semibold">AI Resume Builder</div>
-                    <div className="text-xs text-gray-400">ATS formatting tool</div>
+                    <div className={descriptionClass}>ATS formatting tool</div>
                   </Link>
                 </div>
               )}
@@ -232,9 +253,11 @@ export const PublicHeader: React.FC = () => {
                 </button>
 
                 {notificationsOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-64 rounded-xl bg-[#1f2937] border border-gray-700 shadow-2xl p-3.5 z-[10001]">
-                    <div className="text-xs font-bold text-white">Notifications</div>
-                    <p className="mt-1.5 text-[11px] text-gray-400">No new notifications right now.</p>
+                  <div className={`absolute right-0 top-full mt-2 w-64 rounded-xl border shadow-2xl p-3.5 z-[10001] ${
+                    isLight ? 'bg-white border-gray-200' : 'bg-[#1f2937] border-gray-700'
+                  }`}>
+                    <div className={`text-xs font-bold ${isLight ? 'text-gray-900' : 'text-white'}`}>Notifications</div>
+                    <p className={`mt-1.5 text-[11px] ${descriptionClass}`}>No new notifications right now.</p>
                     <Link
                       to={user.role === 'intern' || user.role === 'admin' ? '/interns-os/notifications' : '/dashboard'}
                       onClick={closeDropdowns}
@@ -285,16 +308,18 @@ export const PublicHeader: React.FC = () => {
                 </button>
 
                 {userDropdownOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-56 rounded-xl bg-[#1f2937] border border-gray-700 shadow-2xl p-2 z-[10001]">
-                    <div className="px-3 py-2 border-b border-gray-700/80">
-                      <div className="text-xs font-bold text-white truncate">{user.name}</div>
-                      <div className="text-[10px] text-gray-400 truncate">{user.email}</div>
+                  <div className={`absolute right-0 top-full mt-2 w-56 rounded-xl border shadow-2xl p-2 z-[10001] ${
+                    isLight ? 'bg-white border-gray-200' : 'bg-[#1f2937] border-gray-700'
+                  }`}>
+                    <div className={`px-3 py-2 border-b ${isLight ? 'border-gray-200' : 'border-gray-700/80'}`}>
+                      <div className={`text-xs font-bold truncate ${isLight ? 'text-gray-900' : 'text-white'}`}>{user.name}</div>
+                      <div className={`text-[10px] truncate ${descriptionClass}`}>{user.email}</div>
                     </div>
-                    <Link to="/dashboard" onClick={closeDropdowns} className="flex items-center gap-2 px-3 py-2 rounded-lg text-gray-200 hover:bg-gray-800 hover:text-white">
+                    <Link to="/dashboard" onClick={closeDropdowns} className={`flex items-center gap-2 px-3 py-2 rounded-lg ${isLight ? 'text-gray-900 hover:bg-gray-100' : 'text-gray-200 hover:bg-gray-800 hover:text-white'}`}>
                       <User className="w-3.5 h-3.5 text-blue-400" />
                       <span>My Dashboard</span>
                     </Link>
-                    <Link to="/interns-os/dashboard" onClick={closeDropdowns} className="flex items-center gap-2 px-3 py-2 rounded-lg text-gray-200 hover:bg-gray-800 hover:text-white">
+                    <Link to="/interns-os/dashboard" onClick={closeDropdowns} className={`flex items-center gap-2 px-3 py-2 rounded-lg ${isLight ? 'text-gray-900 hover:bg-gray-100' : 'text-gray-200 hover:bg-gray-800 hover:text-white'}`}>
                       <GraduationCap className="w-3.5 h-3.5 text-orange-400" />
                       <span>Interns OS Portal</span>
                     </Link>
@@ -316,7 +341,9 @@ export const PublicHeader: React.FC = () => {
                 type="button"
                 onClick={() => navigate('/homejobs')}
                 aria-label="Search opportunities"
-                className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
+                className={`p-2 rounded-lg transition-colors ${
+                  isLight ? 'text-gray-700 hover:bg-gray-100' : 'text-gray-300 hover:text-white hover:bg-gray-800'
+                }`}
               >
                 <Search className="w-4 h-4" />
               </button>
@@ -325,9 +352,11 @@ export const PublicHeader: React.FC = () => {
                 type="button"
                 onClick={toggleTheme}
                 aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-                className="p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 transition-colors"
+                className={`p-2 rounded-lg transition-colors ${
+                  isLight ? 'text-gray-700 hover:bg-gray-100' : 'text-gray-300 hover:text-white hover:bg-gray-800'
+                }`}
               >
-                {theme === 'dark' ? <Moon className="w-4 h-4 text-blue-400" /> : <Sun className="w-4 h-4 text-amber-400" />}
+                {theme === 'dark' ? <Moon className="w-4 h-4 text-blue-400" /> : <Sun className="w-4 h-4 text-amber-500" />}
               </button>
 
               <Link
@@ -351,7 +380,9 @@ export const PublicHeader: React.FC = () => {
             type="button"
             onClick={() => setMobileMenuOpen(prev => !prev)}
             aria-expanded={mobileMenuOpen}
-            className="lg:hidden p-2 rounded-lg text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
+            className={`lg:hidden p-2 rounded-lg transition-colors ${
+              isLight ? 'text-gray-700 hover:bg-gray-100' : 'text-gray-300 hover:bg-gray-800 hover:text-white'
+            }`}
             aria-label="Toggle navigation menu"
           >
             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -361,47 +392,49 @@ export const PublicHeader: React.FC = () => {
 
       {/* MOBILE DRAWER */}
       {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-x-0 top-[65px] bottom-0 bg-[#111827] border-t border-gray-800 overflow-y-auto p-4 z-[10000]">
+        <div className={`lg:hidden fixed inset-x-0 top-[65px] bottom-0 border-t overflow-y-auto p-4 z-[10000] ${
+          isLight ? 'bg-white border-gray-200' : 'bg-[#111827] border-gray-800'
+        }`}>
           <div className="flex flex-col gap-2 pb-8">
-            <Link to="/" onClick={() => setMobileMenuOpen(false)} className="px-4 py-3 rounded-xl bg-gray-800/40 text-white font-semibold text-base">Home</Link>
+            <Link to="/" onClick={() => setMobileMenuOpen(false)} className={`px-4 py-3 rounded-xl font-semibold text-base ${isLight ? 'bg-gray-100 text-gray-900' : 'bg-gray-800/40 text-white'}`}>Home</Link>
 
             <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="px-4 py-3 rounded-xl bg-blue-950/40 border border-blue-800 text-blue-300 font-semibold text-base flex items-center justify-between">
               <span>User Dashboard</span>
               <span className="text-xs bg-blue-600 text-white px-2 py-0.5 rounded-full">New</span>
             </Link>
 
-            <div className="p-3 bg-gray-900/60 rounded-xl border border-gray-800/80">
+            <div className={`p-3 rounded-xl border ${isLight ? 'bg-gray-50 border-gray-200' : 'bg-gray-900/60 border-gray-800/80'}`}>
               <div className="text-xs uppercase tracking-wider text-orange-400 font-bold mb-2">Our Products</div>
               <div className="flex flex-col gap-1 pl-2">
-                <Link to="/ai-interview" onClick={() => setMobileMenuOpen(false)} className="py-2 text-sm text-gray-300 hover:text-white">AI Interview</Link>
-                <Link to="/ai-assessment" onClick={() => setMobileMenuOpen(false)} className="py-2 text-sm text-gray-300 hover:text-white">AI Assessment</Link>
-                <Link to="/ai-resume-builder" onClick={() => setMobileMenuOpen(false)} className="py-2 text-sm text-gray-300 hover:text-white">AI Resume Builder</Link>
-                <Link to="/forcollege" onClick={() => setMobileMenuOpen(false)} className="py-2 text-sm text-gray-300 hover:text-white">For Colleges</Link>
-                <Link to="/forcorporate" onClick={() => setMobileMenuOpen(false)} className="py-2 text-sm text-gray-300 hover:text-white">For Corporate</Link>
+                <Link to="/ai-interview" onClick={() => setMobileMenuOpen(false)} className={`py-2 text-sm ${isLight ? 'text-gray-700 hover:text-blue-700' : 'text-gray-300 hover:text-white'}`}>AI Interview</Link>
+                <Link to="/ai-assessment" onClick={() => setMobileMenuOpen(false)} className={`py-2 text-sm ${isLight ? 'text-gray-700 hover:text-blue-700' : 'text-gray-300 hover:text-white'}`}>AI Assessment</Link>
+                <Link to="/ai-resume-builder" onClick={() => setMobileMenuOpen(false)} className={`py-2 text-sm ${isLight ? 'text-gray-700 hover:text-blue-700' : 'text-gray-300 hover:text-white'}`}>AI Resume Builder</Link>
+                <Link to="/forcollege" onClick={() => setMobileMenuOpen(false)} className={`py-2 text-sm ${isLight ? 'text-gray-700 hover:text-blue-700' : 'text-gray-300 hover:text-white'}`}>For Colleges</Link>
+                <Link to="/forcorporate" onClick={() => setMobileMenuOpen(false)} className={`py-2 text-sm ${isLight ? 'text-gray-700 hover:text-blue-700' : 'text-gray-300 hover:text-white'}`}>For Corporate</Link>
               </div>
             </div>
 
-            <div className="p-3 bg-gray-900/60 rounded-xl border border-gray-800/80">
+            <div className={`p-3 rounded-xl border ${isLight ? 'bg-gray-50 border-gray-200' : 'bg-gray-900/60 border-gray-800/80'}`}>
               <div className="text-xs uppercase tracking-wider text-blue-400 font-bold mb-2">Jobs & Opportunities</div>
               <div className="flex flex-col gap-1 pl-2">
-                <Link to="/intern-with-uptoskills" onClick={() => setMobileMenuOpen(false)} className="py-2 text-sm text-gray-300 hover:text-white">Intern With UptoSkills</Link>
-                <Link to="/homejobs" onClick={() => setMobileMenuOpen(false)} className="py-2 text-sm text-gray-300 hover:text-white">Browse All Jobs</Link>
-                <Link to="/jobflow" onClick={() => setMobileMenuOpen(false)} className="py-2 text-sm text-gray-300 hover:text-white">JobFlow Process</Link>
+                <Link to="/intern-with-uptoskills" onClick={() => setMobileMenuOpen(false)} className={`py-2 text-sm ${isLight ? 'text-gray-700 hover:text-blue-700' : 'text-gray-300 hover:text-white'}`}>Intern With UptoSkills</Link>
+                <Link to="/homejobs" onClick={() => setMobileMenuOpen(false)} className={`py-2 text-sm ${isLight ? 'text-gray-700 hover:text-blue-700' : 'text-gray-300 hover:text-white'}`}>Browse All Jobs</Link>
+                <Link to="/jobflow" onClick={() => setMobileMenuOpen(false)} className={`py-2 text-sm ${isLight ? 'text-gray-700 hover:text-blue-700' : 'text-gray-300 hover:text-white'}`}>JobFlow Process</Link>
               </div>
             </div>
 
-            <div className="p-3 bg-gray-900/60 rounded-xl border border-gray-800/80">
+            <div className={`p-3 rounded-xl border ${isLight ? 'bg-gray-50 border-gray-200' : 'bg-gray-900/60 border-gray-800/80'}`}>
               <div className="text-xs uppercase tracking-wider text-purple-400 font-bold mb-2">Compete & Learn</div>
               <div className="flex flex-col gap-1 pl-2">
-                <Link to="/leagues" onClick={() => setMobileMenuOpen(false)} className="py-2 text-sm text-gray-300 hover:text-white">Skill Leagues</Link>
-                <Link to="/arena" onClick={() => setMobileMenuOpen(false)} className="py-2 text-sm text-gray-300 hover:text-white">Coding Arena</Link>
-                <Link to="/hackathons" onClick={() => setMobileMenuOpen(false)} className="py-2 text-sm text-gray-300 hover:text-white">Hackathons</Link>
-                <Link to="/startupthon" onClick={() => setMobileMenuOpen(false)} className="py-2 text-sm text-gray-300 hover:text-white">Startupthon</Link>
+                <Link to="/leagues" onClick={() => setMobileMenuOpen(false)} className={`py-2 text-sm ${isLight ? 'text-gray-700 hover:text-blue-700' : 'text-gray-300 hover:text-white'}`}>Skill Leagues</Link>
+                <Link to="/arena" onClick={() => setMobileMenuOpen(false)} className={`py-2 text-sm ${isLight ? 'text-gray-700 hover:text-blue-700' : 'text-gray-300 hover:text-white'}`}>Coding Arena</Link>
+                <Link to="/hackathons" onClick={() => setMobileMenuOpen(false)} className={`py-2 text-sm ${isLight ? 'text-gray-700 hover:text-blue-700' : 'text-gray-300 hover:text-white'}`}>Hackathons</Link>
+                <Link to="/startupthon" onClick={() => setMobileMenuOpen(false)} className={`py-2 text-sm ${isLight ? 'text-gray-700 hover:text-blue-700' : 'text-gray-300 hover:text-white'}`}>Startupthon</Link>
               </div>
             </div>
 
-            <Link to="/blog" onClick={() => setMobileMenuOpen(false)} className="px-4 py-3 rounded-xl bg-gray-800/40 text-gray-200 font-semibold text-base">Articles & Blogs</Link>
-            <Link to="/support" onClick={() => setMobileMenuOpen(false)} className="px-4 py-3 rounded-xl bg-gray-800/40 text-gray-200 font-semibold text-base">Help & Support</Link>
+            <Link to="/blog" onClick={() => setMobileMenuOpen(false)} className={`px-4 py-3 rounded-xl font-semibold text-base ${isLight ? 'bg-gray-100 text-gray-900' : 'bg-gray-800/40 text-gray-200'}`}>Articles & Blogs</Link>
+            <Link to="/support" onClick={() => setMobileMenuOpen(false)} className={`px-4 py-3 rounded-xl font-semibold text-base ${isLight ? 'bg-gray-100 text-gray-900' : 'bg-gray-800/40 text-gray-200'}`}>Help & Support</Link>
 
             <Link to="/interns-os/dashboard" onClick={() => setMobileMenuOpen(false)} className="px-4 py-3 rounded-xl bg-blue-950/80 border border-blue-700/60 text-blue-300 font-semibold text-base flex items-center justify-between">
               <span>Go to Interns OS</span>
