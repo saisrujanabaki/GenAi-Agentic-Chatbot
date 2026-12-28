@@ -12,16 +12,23 @@ import {
   Check,
   Square,
   RefreshCw,
-  LocateFixed,
-  History,
   MessageSquare,
   Plus,
   Download,
   ThumbsUp,
   ThumbsDown,
   Mic,
-  MicOff
+  MicOff,
+  Settings,
+  Sun,
+  Moon,
+  RotateCcw,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
+
 import { aiProvider } from '../../services/aiProvider';
 import { useDraggableAssistant } from '../../hooks/useDraggableAssistant';
 import { isAssistantProgressiveRevealEnabled } from '../../services/assistantReveal';
@@ -49,60 +56,49 @@ interface ChatSession {
   messages: Message[];
 }
 
-export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initiallyOpen = false }) => {
+const WELCOME_MESSAGE: Message = {
+  id: 'welcome',
+  sender: 'assistant',
+  text: `👋 Hello! Welcome to UpToSkills AI Assistant!
+
+I'm here to help you learn, grow, and prepare for your career.
+
+✨ **What I can help you with:**
+
+💻 **Technical Learning**
+Python, AI/ML, Cloud and Web Development.
+
+🎯 **Career Preparation**
+Interview preparation, resume tips and professional emails.
+
+🚀 **UpToSkills Programs**
+Internships, Skill Leagues and AI career tools.
+
+What would you like to explore today?`,
+  timestamp: 'Just now'
+};
+
+const ACCENT_PRESETS = [
+  { name: 'Blue', value: '#2563eb' },
+  { name: 'Purple', value: '#7c3aed' },
+  { name: 'Teal', value: '#0d9488' },
+  { name: 'Rose', value: '#e11d48' },
+  { name: 'Orange', value: '#ea580c' }
+];
+
+export const PublicAIAssistant: React.FC<{
+  initiallyOpen?: boolean;
+}> = ({ initiallyOpen = false }) => {
+
   const [isOpen, setIsOpen] = useState(initiallyOpen);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [showSettings, setShowSettings] = useState(false);
+
   const [input, setInput] = useState('');
   const [isListening, setIsListening] = useState(false);
+
   const recognitionRef = useRef<any>(null);
-
-  const toggleVoiceInput = () => {
-    if (isListening) {
-      recognitionRef.current?.stop();
-      setIsListening(false);
-      return;
-    }
-
-    const speechWindow = window as typeof window & {
-      SpeechRecognition?: new () => any;
-      webkitSpeechRecognition?: new () => any;
-    };
-
-    const SpeechRecognition =
-      speechWindow.SpeechRecognition ||
-      speechWindow.webkitSpeechRecognition;
-
-    if (!SpeechRecognition) {
-      alert('Voice input is not supported. Please use Google Chrome.');
-      return;
-    }
-
-    const recognition = new SpeechRecognition();
-    recognition.lang = 'en-IN';
-    recognition.continuous = true;
-    recognition.interimResults = false;
-
-    recognition.onresult = (event: any) => {
-      const transcript = Array.from(event.results)
-        .map((result: any) => result[0]?.transcript || '')
-        .join(' ');
-
-      setInput(transcript);
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-      recognitionRef.current = null;
-    };
-
-    recognition.onerror = () => {
-      setIsListening(false);
-      recognitionRef.current = null;
-    };
-
-    recognitionRef.current = recognition;
-    recognition.start();
-    setIsListening(true);
-  };
 
   const [chatHistory, setChatHistory] = useState<ChatSession[]>(() => {
     try {
@@ -113,47 +109,181 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
     }
   });
 
-  const [showHistory, setShowHistory] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([
+    WELCOME_MESSAGE
+  ]);
 
-  const openChatFromHistory = (chat: ChatSession) => {
-    handleStop();
-    activeChatIdRef.current = chat.id;
-    setMessages(chat.messages);
-    setShowHistory(false);
-  };
+  const [isTyping, setIsTyping] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const [feedback, setFeedback] = useState<
+    Record<string, 'up' | 'down'>
+  >({});
+
+  const [providerStatus, setProviderStatus] = useState(
+    () => aiProvider.getStatus()
+  );
+
+  const [theme, setTheme] = useState<'dark' | 'light'>(() =>
+    localStorage.getItem('public-ai-theme') === 'light'
+      ? 'light'
+      : 'dark'
+  );
+
+  const [fontSize, setFontSize] = useState(
+    localStorage.getItem('public-ai-font-size') || '14'
+  );
+
+  const [fontFamily, setFontFamily] = useState(
+    localStorage.getItem('public-ai-font-family') ||
+    'Inter, system-ui, sans-serif'
+  );
+
+  const [accent, setAccent] = useState(
+    localStorage.getItem('public-ai-accent') || '#2563eb'
+  );
 
   const activeChatIdRef = useRef<string | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const conversationRef = useRef<HTMLDivElement>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 'welcome',
-      sender: 'assistant',
-      text: "👋 Hello! Welcome to UpToSkills AI Assistant!\n\nI'm here to help you learn, grow, and prepare for your career.\n\n✨ **What I can help you with:**\n\n💻 **Technical Learning**\nPython, AI/ML, Cloud and Web Development.\n\n🎯 **Career Preparation**\nInterview preparation, resume tips and professional emails.\n\n🚀 **UpToSkills Programs**\nInternships, Skill Leagues and AI career tools.\n\nWhat would you like to explore today?",
-      timestamp: 'Just now'
+  const drag = useDraggableAssistant({ scope: 'public' });
+
+  const shouldAutoScrollRef = useRef(true);
+  const revealTimers = useRef<Map<string, number>>(new Map());
+
+  const progressiveRevealEnabled =
+    isAssistantProgressiveRevealEnabled();
+
+  const [viewport, setViewport] = useState({
+    width: typeof window !== 'undefined'
+      ? window.innerWidth
+      : 1280,
+    height: typeof window !== 'undefined'
+      ? window.innerHeight
+      : 800
+  });
+
+  const cancelReveal = useCallback((messageId?: string) => {
+    if (messageId) {
+      const timer = revealTimers.current.get(messageId);
+
+      if (timer) {
+        window.clearTimeout(timer);
+      }
+
+      revealTimers.current.delete(messageId);
+    } else {
+      revealTimers.current.forEach(timer =>
+        window.clearTimeout(timer)
+      );
+
+      revealTimers.current.clear();
     }
-  ]);
+  }, []);
+
+  const handleStop = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+
+    cancelReveal();
+
+    setMessages(previous =>
+      previous.map(message =>
+        message.isRevealing
+          ? {
+              ...message,
+              revealedText: message.fullText ?? message.text,
+              isRevealing: false
+            }
+          : message
+      )
+    );
+
+    setIsTyping(false);
+  };
+
+  const revealMessage = useCallback(
+    (messageId: string, fullText: string) => {
+
+      if (!progressiveRevealEnabled) {
+        setMessages(previous =>
+          previous.map(message =>
+            message.id === messageId
+              ? {
+                  ...message,
+                  revealedText: fullText,
+                  isRevealing: false
+                }
+              : message
+          )
+        );
+
+        return;
+      }
+
+      const chunkSize = fullText.length > 1200 ? 14 : 7;
+      let index = 0;
+
+      const step = () => {
+        index = Math.min(fullText.length, index + chunkSize);
+
+        const done = index >= fullText.length;
+
+        setMessages(previous =>
+          previous.map(message =>
+            message.id === messageId
+              ? {
+                  ...message,
+                  revealedText: fullText.slice(0, index),
+                  isRevealing: !done
+                }
+              : message
+          )
+        );
+
+        if (!done) {
+          revealTimers.current.set(
+            messageId,
+            window.setTimeout(step, 18)
+          );
+        } else {
+          revealTimers.current.delete(messageId);
+        }
+      };
+
+      step();
+    },
+    [progressiveRevealEnabled]
+  );
 
   useEffect(() => {
     if (messages.length <= 1) return;
 
-    const sessionId = activeChatIdRef.current ?? `chat-${Date.now()}`;
+    const sessionId =
+      activeChatIdRef.current ?? `chat-${Date.now()}`;
+
     activeChatIdRef.current = sessionId;
 
-    setChatHistory((previous) => {
+    setChatHistory(previous => {
       const firstUserMessage = messages.find(
-        (message) => message.sender === 'user'
+        message => message.sender === 'user'
       );
 
       const session: ChatSession = {
         id: sessionId,
-        title: firstUserMessage?.text.slice(0, 40) || 'New conversation',
+        title: firstUserMessage?.text.slice(0, 40) ||
+          'New conversation',
         updatedAt: new Date().toISOString(),
-        messages,
+        messages
       };
 
       const updatedHistory = [
         session,
-        ...previous.filter((chat) => chat.id !== sessionId),
+        ...previous.filter(chat => chat.id !== sessionId)
       ].slice(0, 20);
 
       try {
@@ -169,43 +299,34 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
     });
   }, [messages]);
 
-  const [isTyping, setIsTyping] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<Record<string, 'up' | 'down'>>({});
-  const [providerStatus, setProviderStatus] = useState(() => aiProvider.getStatus());
-
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const conversationRef = useRef<HTMLDivElement>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const launcherRef = useRef<HTMLButtonElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const drag = useDraggableAssistant({ scope: 'public' });
-
-  const [viewport, setViewport] = useState({
-    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
-    height: typeof window !== 'undefined' ? window.innerHeight : 800
-  });
-
-  const shouldAutoScrollRef = useRef(true);
-  const revealTimers = useRef<Map<string, number>>(new Map());
-  const progressiveRevealEnabled = isAssistantProgressiveRevealEnabled();
+  useEffect(() => {
+    localStorage.setItem('public-ai-theme', theme);
+    localStorage.setItem('public-ai-font-size', fontSize);
+    localStorage.setItem('public-ai-font-family', fontFamily);
+    localStorage.setItem('public-ai-accent', accent);
+  }, [theme, fontSize, fontFamily, accent]);
 
   useEffect(() => {
     if (!isOpen) return;
+
     let active = true;
 
     void aiProvider.refreshStatus()
       .then(status => {
-        if (active) setProviderStatus(status);
+        if (active) {
+          setProviderStatus(status);
+        }
       })
-      .catch(() => {
-        /* Provider status is optional; local engine remains available. */
-      });
+      .catch(() => {});
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setIsOpen(false);
-        launcherRef.current?.focus();
+        if (isFullscreen) {
+          setIsFullscreen(false);
+        } else {
+          setIsOpen(false);
+          launcherRef.current?.focus();
+        }
       }
     };
 
@@ -215,20 +336,9 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
       active = false;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, isFullscreen]);
 
   useEffect(() => {
-    if (!isOpen) return;
-    const conversation = conversationRef.current;
-
-    if (conversation) {
-      conversation.scrollTop = 0;
-    }
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
     const onResize = () => {
       setViewport({
         width: window.innerWidth,
@@ -244,88 +354,75 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
       window.removeEventListener('orientationchange', onResize);
     };
   }, []);
+    const startVoiceInput = () => {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition ||
+      (window as any).webkitSpeechRecognition;
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const conversation = conversationRef.current;
-    if (!conversation) return;
-
-    const handleScroll = () => {
-      const nearBottom =
-        conversation.scrollHeight -
-        conversation.scrollTop -
-        conversation.clientHeight < 100;
-
-      shouldAutoScrollRef.current = nearBottom;
-    };
-
-    conversation.addEventListener('scroll', handleScroll, { passive: true });
-
-    return () => conversation.removeEventListener('scroll', handleScroll);
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    if (!shouldAutoScrollRef.current) return;
-
-    const conversation = conversationRef.current;
-
-    if (conversation) {
-      conversation.scrollTo({
-        top: conversation.scrollHeight,
-        behavior: 'smooth'
-      });
-    }
-  }, [messages, isTyping, isOpen]);
-
-  const handleStop = () => {
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
-    cancelReveal();
-
-    setMessages(prev => prev.map(message =>
-      message.isRevealing
-        ? {
-            ...message,
-            revealedText: message.fullText ?? message.text,
-            isRevealing: false
-          }
-        : message
-    ));
-
-    setIsTyping(false);
-  };
-
-  const handleCopyMessage = (id: string, text: string) => {
-    navigator.clipboard?.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 1800);
-  };
-
-  // NEW FEATURE: Download complete conversation
-  const handleDownloadChat = () => {
-    if (messages.length === 0) {
-      alert('There is no conversation to download.');
+    if (!SpeechRecognition) {
+      alert('Voice input is not supported in this browser. Please use Chrome.');
       return;
     }
 
-    const chatText = messages
-      .map((message) => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+
+    recognition.lang = 'en-US';
+    recognition.continuous = false;
+    recognition.interimResults = true;
+
+    recognition.onstart = () => setIsListening(true);
+
+    recognition.onresult = (event: any) => {
+      let transcript = '';
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+      }
+
+      setInput(transcript);
+    };
+
+    recognition.onerror = () => setIsListening(false);
+
+    recognition.onend = () => setIsListening(false);
+
+    recognitionRef.current = recognition;
+    recognition.start();
+  };
+
+  const handleCopy = async (message: Message) => {
+    try {
+      await navigator.clipboard.writeText(
+        message.fullText ?? message.text
+      );
+
+      setCopiedId(message.id);
+
+      window.setTimeout(() => {
+        setCopiedId(null);
+      }, 1800);
+    } catch (error) {
+      console.error('Unable to copy message:', error);
+    }
+  };
+
+  const handleDownload = () => {
+    const conversation = messages
+      .map(message => {
         const sender =
-          message.sender === 'user' ? 'You' : 'UpToSkills AI Assistant';
+          message.sender === 'user' ? 'You' : 'UpToSkills AI';
 
-        return `[${message.timestamp}] ${sender}:\n${message.text}`;
+        return `${sender}:\n${message.fullText ?? message.text}`;
       })
-      .join('\n\n----------------------------------------\n\n');
+      .join('\n\n------------------------------\n\n');
 
-    const content = [
-      'UpToSkills AI Assistant - Chat History',
-      `Downloaded: ${new Date().toLocaleString()}`,
-      '',
-      chatText
-    ].join('\n');
-
-    const blob = new Blob([content], {
+    const blob = new Blob([conversation], {
       type: 'text/plain;charset=utf-8'
     });
 
@@ -333,9 +430,7 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
     const link = document.createElement('a');
 
     link.href = url;
-    link.download = `UpToSkills-Chat-${new Date()
-      .toISOString()
-      .slice(0, 10)}.txt`;
+    link.download = 'UpToSkills-AI-Conversation.txt';
 
     document.body.appendChild(link);
     link.click();
@@ -344,673 +439,920 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
     URL.revokeObjectURL(url);
   };
 
-  const cancelReveal = useCallback((messageId?: string) => {
-    if (messageId) {
-      const timer = revealTimers.current.get(messageId);
-      if (timer) window.clearTimeout(timer);
-      revealTimers.current.delete(messageId);
-    } else {
-      revealTimers.current.forEach(timer => window.clearTimeout(timer));
-      revealTimers.current.clear();
-    }
-  }, []);
+  const handleNewChat = () => {
+    handleStop();
 
-  const revealMessage = useCallback((messageId: string, fullText: string) => {
-    if (!progressiveRevealEnabled) {
-      setMessages(prev => prev.map(message =>
-        message.id === messageId
-          ? { ...message, revealedText: fullText, isRevealing: false }
-          : message
-      ));
-      return;
-    }
-
-    const chunkSize = fullText.length > 1200 ? 14 : 7;
-    const delay = 18;
-    let index = 0;
-
-    const step = () => {
-      index = Math.min(fullText.length, index + chunkSize);
-      const done = index >= fullText.length;
-
-      setMessages(prev => prev.map(message =>
-        message.id === messageId
-          ? {
-              ...message,
-              revealedText: fullText.slice(0, index),
-              isRevealing: !done
-            }
-          : message
-      ));
-
-      if (!done) {
-        const timer = window.setTimeout(step, delay);
-        revealTimers.current.set(messageId, timer);
-      } else {
-        revealTimers.current.delete(messageId);
-      }
-    };
-
-    step();
-  }, [progressiveRevealEnabled]);
-
-  const submitQuery = async (queryText: string) => {
-    const query = queryText.trim();
-    if (!query || isTyping) return;
-
-    const userMsg: Message = {
-      id: String(Date.now()),
-      sender: 'user',
-      text: query,
-      timestamp: new Date().toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit'
-      })
-    };
-
-    const currentHistory: ConversationMessage[] = messages.map(m => ({
-      role: m.sender,
-      content: m.text
-    }));
-
-    setMessages(prev => [...prev, userMsg]);
+    activeChatIdRef.current = null;
+    setMessages([WELCOME_MESSAGE]);
     setInput('');
-    shouldAutoScrollRef.current = true;
+    setShowSettings(false);
+  };
+
+  const handleSelectChat = (chat: ChatSession) => {
+    handleStop();
+
+    activeChatIdRef.current = chat.id;
+    setMessages(chat.messages);
+    setShowSettings(false);
+  };
+
+  const handleDeleteChat = (
+    event: React.MouseEvent,
+    chatId: string
+  ) => {
+    event.stopPropagation();
+
+    setChatHistory(previous => {
+      const updated = previous.filter(chat => chat.id !== chatId);
+
+      try {
+        localStorage.setItem(
+          'public-ai-chat-history',
+          JSON.stringify(updated)
+        );
+      } catch (error) {
+        console.error('Unable to update chat history:', error);
+      }
+
+      return updated;
+    });
+
+    if (activeChatIdRef.current === chatId) {
+      activeChatIdRef.current = null;
+      setMessages([WELCOME_MESSAGE]);
+    }
+  };
+
+  const submitQuery = async (query: string) => {
+    const trimmedQuery = query.trim();
+
+    if (!trimmedQuery || isTyping) return;
+
+    setInput('');
+    setShowSettings(false);
+
+    const userMessage: Message = {
+      id: `user-${Date.now()}`,
+      sender: 'user',
+      text: trimmedQuery,
+      timestamp: new Date().toLocaleTimeString()
+    };
+
+    const assistantMessageId = `assistant-${Date.now()}`;
+
+    const assistantPlaceholder: Message = {
+      id: assistantMessageId,
+      sender: 'assistant',
+      text: '',
+      fullText: '',
+      revealedText: '',
+      isRevealing: true,
+      timestamp: new Date().toLocaleTimeString()
+    };
+
+    setMessages(previous => [
+      ...previous,
+      userMessage,
+      assistantPlaceholder
+    ]);
+
     setIsTyping(true);
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     try {
-      const { publicRagService } = await import('../../services/publicRagService');
+      const conversation: ConversationMessage[] = messages
+        .filter(message =>
+          message.id !== 'welcome' && message.text.trim()
+        )
+        .map(message => ({
+          role: message.sender === 'user'
+            ? 'user'
+            : 'assistant',
+          content: message.fullText ?? message.text
+        }));
 
-      const ragResult = await publicRagService.queryAsync(
-        query,
-        currentHistory,
+      const response = await aiProvider.ask(
+        trimmedQuery,
+        conversation,
         { signal: controller.signal }
       );
 
-      const assistantId = String(Date.now() + 1);
+      if (controller.signal.aborted) return;
 
-      const assistantMsg: Message = {
-        id: assistantId,
-        sender: 'assistant',
-        text: ragResult.answer,
-        fullText: ragResult.answer,
-        revealedText: progressiveRevealEnabled ? '' : ragResult.answer,
-        isRevealing: progressiveRevealEnabled,
-        responseMeta: ragResult,
-        timestamp: new Date().toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit'
-        })
-      };
+      const answer =
+        typeof response === 'string'
+          ? response
+          : (response as RagResponse).answer ??
+            (response as any).response ??
+            'I could not generate a response. Please try again.';
 
-      setMessages(prev => [...prev, assistantMsg]);
+      const responseMeta =
+        typeof response === 'string'
+          ? undefined
+          : response as RagResponse;
 
-      if (progressiveRevealEnabled) {
-        revealMessage(assistantId, ragResult.answer);
-      }
-    } catch (err) {
-      if (controller.signal.aborted) {
-        setMessages(prev => [...prev, {
-          id: String(Date.now() + 1),
-          sender: 'assistant',
-          text: 'Generation stopped.',
-          failedPrompt: query,
-          timestamp: new Date().toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit'
-          })
-        }]);
-      } else {
-        try {
-          const { publicRagService } = await import('../../services/publicRagService');
-          const fallbackResult = publicRagService.query(query, currentHistory);
+      setMessages(previous =>
+        previous.map(message =>
+          message.id === assistantMessageId
+            ? {
+                ...message,
+                text: answer,
+                fullText: answer,
+                revealedText: '',
+                responseMeta,
+                isRevealing: true
+              }
+            : message
+        )
+      );
 
-          setMessages(prev => [...prev, {
-            id: String(Date.now() + 1),
-            sender: 'assistant',
-            text: fallbackResult.answer,
-            responseMeta: fallbackResult,
-            timestamp: new Date().toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit'
-            })
-          }]);
-        } catch {
-          setMessages(prev => [...prev, {
-            id: String(Date.now() + 1),
-            sender: 'assistant',
-            text: err instanceof Error
-              ? err.message
-              : 'The UpToSkills knowledge service could not be loaded. Please try again.',
-            failedPrompt: query,
-            timestamp: new Date().toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit'
-            })
-          }]);
-        }
-      }
+      revealMessage(assistantMessageId, answer);
+    } catch (error: any) {
+      if (error?.name === 'AbortError') return;
+
+      console.error('AI assistant request failed:', error);
+
+      const errorText =
+        error?.message ||
+        'Something went wrong. Please try again.';
+
+      setMessages(previous =>
+        previous.map(message =>
+          message.id === assistantMessageId
+            ? {
+                ...message,
+                text: errorText,
+                fullText: errorText,
+                revealedText: errorText,
+                isRevealing: false,
+                failedPrompt: trimmedQuery
+              }
+            : message
+        )
+      );
     } finally {
-      abortControllerRef.current = null;
-      setIsTyping(false);
+      if (!controller.signal.aborted) {
+        setIsTyping(false);
+        abortControllerRef.current = null;
+      }
     }
   };
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await submitQuery(input);
+  const handleSend = () => {
+    void submitQuery(input);
   };
-const panelWidth = Math.min(520, viewport.width - 16);
-  const panelHeight = Math.min(560, viewport.height - 88);
-  const panelMargin = 8;
 
-  let baseLeft = 0;
-  let baseTop = 0;
+  const handleRetry = (message: Message) => {
+    if (message.failedPrompt) {
+      setMessages(previous =>
+        previous.filter(item => item.id !== message.id)
+      );
 
-  if (drag.position) {
-    baseLeft = drag.position.left;
-    baseTop = drag.position.top;
-  } else {
-    baseLeft = viewport.width - 187 - 16;
-    baseTop = viewport.height - 46 - 16;
-  }
+      void submitQuery(message.failedPrompt);
+    }
+  };
 
-  let globalLeft = Math.min(
-    Math.max(panelMargin, baseLeft),
-    viewport.width - panelWidth - panelMargin
+  const resetAppearance = () => {
+    setTheme('dark');
+    setFontSize('14');
+    setFontFamily('Inter, system-ui, sans-serif');
+    setAccent('#2563eb');
+  };
+
+  const isLight = theme === 'light';
+
+  const colors = {
+    background: isLight ? '#ffffff' : '#101114',
+    sidebar: isLight ? '#f3f4f6' : '#17191e',
+    surface: isLight ? '#ffffff' : '#1d2027',
+    surfaceAlt: isLight ? '#f8fafc' : '#242832',
+    text: isLight ? '#111827' : '#f3f4f6',
+    muted: isLight ? '#6b7280' : '#9ca3af',
+    border: isLight ? '#d1d5db' : '#343943',
+    input: isLight ? '#ffffff' : '#17191e'
+  };
+
+  const panelStyle: React.CSSProperties = {
+    backgroundColor: colors.background,
+    color: colors.text,
+    fontFamily,
+    fontSize: `${fontSize}px`,
+    borderColor: colors.border
+  };
+
+  const visibleMessages = messages.filter(
+    message => message.id !== 'welcome' || messages.length === 1
   );
-
-  let globalTop = Math.min(
-    Math.max(panelMargin, baseTop),
-    viewport.height - panelHeight - panelMargin
-  );
-
-  const panelOffsetX = globalLeft - baseLeft;
-  const panelOffsetY = globalTop - baseTop;
 
   return (
-    <div ref={drag.containerRef} style={drag.style} className="fixed z-50">
+    <>
       {!isOpen && (
         <button
           ref={launcherRef}
           type="button"
-          onPointerDown={drag.startDrag}
-          onClick={() => {
-            if (drag.consumeDrag()) return;
-            setIsOpen(true);
-          }}
-          aria-expanded={false}
-          title="Drag to move; click to open"
-          className="flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white font-bold shadow-2xl shadow-blue-900/40 hover:scale-105 active:scale-95 transition-all duration-200 border border-white/20 min-h-[44px] touch-none select-none"
-          style={{
-            userSelect: 'none',
-            WebkitUserSelect: 'none',
-            WebkitTouchCallout: 'none',
-            touchAction: 'none'
-          }}
-          aria-label="Open UpToSkills AI Assistant (drag to reposition)"
+          onClick={() => setIsOpen(true)}
+          className="fixed bottom-6 right-6 z-[9999] flex h-14 w-14 items-center justify-center border-2 border-white bg-blue-600 text-white shadow-xl transition hover:bg-blue-700 rounded-none"
+          aria-label="Open UpToSkills AI Assistant"
         >
-          <Bot className="w-5 h-5 text-white" aria-hidden="true" />
-          <span className="text-sm">AI Assistant</span>
-          <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <Bot size={27} />
         </button>
       )}
 
       {isOpen && (
         <div
-          role="dialog"
-          aria-label="UpToSkills AI Assistant"
-          className="w-[calc(100vw-1rem)] sm:w-[650px] max-w-[min(650px,calc(100vw-1rem))] h-[min(560px,calc(100dvh-5.5rem))] rounded-2xl bg-[#1f2937] border border-gray-700 shadow-2xl flex flex-col overflow-hidden"
-          style={{ transform: `translate(${panelOffsetX}px, ${panelOffsetY}px)` }}
+          className="fixed inset-0 z-[9999] flex overflow-hidden border"
+          style={panelStyle}
         >
-<div
-  onPointerDown={(e) => {
-    if ((e.target as HTMLElement).closest('button')) return;
-    drag.startDrag(e);
-  }}
-  className="bg-gradient-to-r from-slate-950 via-blue-900/80 to-indigo-950 p-4 sm:p-5 border-b border-blue-500/20 flex items-center justify-between gap-3 shadow-lg shadow-blue-950/20"
->
-  {/* Logo and assistant name */}
-  <div className="flex items-center gap-2.5 min-w-0">
-    <BrandLogo className="w-[96px] shrink-0 rounded" />
+          {/* LEFT SIDEBAR */}
+          {sidebarOpen && (
+            <aside
+              className="flex w-64 shrink-0 flex-col border-r"
+              style={{
+                backgroundColor: colors.sidebar,
+                borderColor: colors.border
+              }}
+            >
+              <div className="flex h-16 items-center justify-between border-b px-4"
+                style={{ borderColor: colors.border }}
+              >
+                <div className="flex items-center gap-2">
+                  <BrandLogo />
+                  <span className="font-bold tracking-wide">
+                    UpToSkills AI
+                  </span>
+                </div>
 
-    <div className="min-w-0">
-      <div className="text-sm font-bold text-white flex items-center gap-1.5 truncate">
-        <span className="truncate">UpToSkills AI</span>
-        <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-      </div>
-
-      <div className="text-[10px] sm:text-[11px] text-gray-300 flex items-center gap-1 truncate">
-        <Cpu className="w-3 h-3 text-blue-400 shrink-0" />
-        <span className="truncate">
-          {providerStatus.providerName} · {providerStatus.model}
-        </span>
-      </div>
-    </div>
-  </div>
-
-  {/* Header buttons */}
-  <div className="flex items-center gap-1 shrink-0">
-
-    {/* History */}
-    <button
-      type="button"
-      onClick={() => setShowHistory(prev => !prev)}
-      title="Chat History"
-      aria-label="Chat History"
-      className={`w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 transition-colors ${
-        showHistory
-          ? 'text-blue-500'
-          : 'text-slate-800 dark:text-white hover:text-blue-500'
-      }`}
-    >
-      <History className="w-4 h-4" />
-    </button>
-
-    {/* Download */}
-    <button
-      type="button"
-      onClick={handleDownloadChat}
-      title="Download Chat"
-      aria-label="Download Chat"
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
-    >
-      <Download className="w-4 h-4" />
-    </button>
-
-    {/* New Chat */}
-    <button
-      type="button"
-      onClick={() => {
-        handleStop();
-        activeChatIdRef.current = null;
-        setMessages([messages[0]]);
-        setInput('');
-        setShowHistory(false);
-      }}
-      title="New Chat"
-      aria-label="New Chat"
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
-    >
-      <Plus className="w-4 h-4" />
-    </button>
-
-    {/* Center */}
-    <button
-      type="button"
-      onClick={drag.moveToCenter}
-      title="Move assistant to center"
-      aria-label="Move assistant to center"
-      className="h-9 px-2 rounded-lg bg-transparent border-0 text-xs font-medium text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
-    >
-      Center
-    </button>
-
-    {/* Corner */}
-    <button
-      type="button"
-      onClick={drag.moveToCorner}
-      title="Move assistant to corner"
-      aria-label="Move assistant to corner"
-      className="h-9 px-2 rounded-lg bg-transparent border-0 text-xs font-medium text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
-    >
-      Corner
-    </button>
-
-    {/* Close */}
-    <button
-      type="button"
-      onClick={() => setIsOpen(false)}
-      title="Close AI Assistant"
-      aria-label="Close AI Assistant"
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
-    >
-      <X className="w-5 h-5" />
-    </button>
-
-  </div>
-</div>
-          {showHistory ? (
-            <div className="flex-1 overflow-y-auto p-4 bg-[#111827]/80">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-white font-bold">Chat History</h3>
                 <button
-                  type="button"
-                  onClick={() => setShowHistory(false)}
-                  className="text-blue-400 text-sm hover:text-blue-300"
+                  onClick={() => setSidebarOpen(false)}
+                  className="p-2 hover:bg-black/10 rounded-none"
+                  aria-label="Close sidebar"
                 >
-                  Back to chat
+                  <PanelLeftClose size={19} />
                 </button>
               </div>
 
-              {chatHistory.length === 0 ? (
-                <p className="text-gray-400 text-sm">
-                  No saved conversations yet.
-                </p>
-              ) : (
-                chatHistory.map(chat => (
-                  <button
-                    key={chat.id}
-                    type="button"
-                    onClick={() => openChatFromHistory(chat)}
-                    className="w-full text-left p-3 mb-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-white"
-                  >
-                    <div className="flex items-center gap-2">
-                      <MessageSquare className="w-4 h-4 text-blue-400" />
-                      <span className="text-sm font-medium">{chat.title}</span>
-                    </div>
-                    <p className="text-xs text-gray-400 mt-1">
-                      {new Date(chat.updatedAt).toLocaleString()}
-                    </p>
-                  </button>
-                ))
-              )}
-            </div>
-          ) : (
-            <div
-              ref={conversationRef}
-              role="log"
-              aria-live="polite"
-              aria-label="AI conversation messages"
-              className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-[#111827]/80 overscroll-contain"
-            >
-              {messages.map(msg => (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col ${
-                    msg.sender === 'user' ? 'items-end' : 'items-start'
-                  } ai-message-in`}
+              <div className="p-3">
+                <button
+                  onClick={handleNewChat}
+                  className="flex w-full items-center gap-3 border px-3 py-3 text-left font-semibold transition hover:opacity-80 rounded-none"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border
+                  }}
                 >
-                  <div
-                    className={`max-w-[90%] rounded-2xl px-4 sm:px-5 py-3 text-xs sm:text-sm leading-relaxed transition-all duration-200 ${
-                      msg.sender === 'user'
-                        ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-br-sm shadow-lg shadow-blue-950/20'
-                        : 'bg-gradient-to-br from-[#243247] to-[#1e293b] text-white border border-slate-600/50 rounded-bl-sm shadow-lg shadow-black/10'
-                    }`}
+                  <Plus size={18} style={{ color: accent }} />
+                  New Chat
+                </button>
+              </div>
+
+              <div className="px-4 pb-2 pt-3">
+                <p className="text-xs font-bold uppercase tracking-widest"
+                  style={{ color: colors.muted }}
+                >
+                  Recent Chats
+                </p>
+              </div>
+
+              <div className="flex-1 overflow-y-auto px-2">
+                {chatHistory.length === 0 ? (
+                  <p
+                    className="px-3 py-5 text-sm"
+                    style={{ color: colors.muted }}
                   >
-                    <SafeMarkdownRenderer content={msg.revealedText ?? msg.text} />
+                    Your conversations will appear here.
+                  </p>
+                ) : (
+                  chatHistory.map(chat => (
+                    <div
+                      key={chat.id}
+                      className="group mb-1 flex items-center border"
+                      style={{
+                        backgroundColor:
+                          activeChatIdRef.current === chat.id
+                            ? colors.surfaceAlt
+                            : 'transparent',
+                        borderColor:
+                          activeChatIdRef.current === chat.id
+                            ? accent
+                            : 'transparent'
+                      }}
+                    >
+                      <button
+                        onClick={() => handleSelectChat(chat)}
+                        className="flex min-w-0 flex-1 items-center gap-2 px-3 py-3 text-left text-sm hover:opacity-80 rounded-none"
+                      >
+                        <MessageSquare size={15} className="shrink-0" />
+                        <span className="truncate">
+                          {chat.title}
+                        </span>
+                      </button>
 
-                    {msg.sender === 'assistant' && msg.id !== 'welcome' && (
-                      <div className="mt-2 pt-1.5 border-t border-gray-700/50 flex flex-wrap items-center justify-between gap-2 text-[10px] text-gray-400">
-                        <div className="flex items-center gap-2">
-                          {msg.responseMeta?.model && (
-                            <span>
-                              {msg.responseMeta.provider?.name || 'Local'} · {msg.responseMeta.model}
-                            </span>
-                          )}
-                          {msg.responseMeta?.usage?.totalTokens && (
-                            <span>· {msg.responseMeta.usage.totalTokens} tokens</span>
-                          )}
-                        </div>
+                      <button
+                        onClick={event =>
+                          handleDeleteChat(event, chat.id)
+                        }
+                        className="px-2 py-3 opacity-0 transition group-hover:opacity-100 rounded-none"
+                        aria-label="Delete chat"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
 
-                        <div className="flex items-center gap-2">
-                          {msg.failedPrompt && (
-                            <button
-                              type="button"
-                              onClick={() => void submitQuery(msg.failedPrompt!)}
-                              className="inline-flex items-center gap-1 text-orange-300 hover:text-orange-200"
-                            >
-                              <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                              <span>Retry</span>
-                            </button>
-                          )}
+              <div
+                className="border-t p-3"
+                style={{ borderColor: colors.border }}
+              >
+                <button
+                  onClick={() => setShowSettings(true)}
+                  className="flex w-full items-center gap-3 px-3 py-3 text-left text-sm font-semibold hover:opacity-70 rounded-none"
+                  style={{
+                    backgroundColor: showSettings
+                      ? colors.surfaceAlt
+                      : 'transparent',
+                    color: showSettings ? accent : colors.text
+                  }}
+                >
+                  <Settings size={18} />
+                  Settings
+                </button>
+              </div>
+            </aside>
+          )}
 
-                          {msg.isRevealing && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                cancelReveal(msg.id);
-                                setMessages(prev => prev.map(message =>
-                                  message.id === msg.id
-                                    ? {
-                                        ...message,
-                                        revealedText: message.fullText ?? message.text,
-                                        isRevealing: false
-                                      }
-                                    : message
-                                ));
-                              }}
-                              aria-label="Show full response"
-                              className="inline-flex items-center gap-1 text-blue-300 hover:text-blue-200"
-                            >
-                              <span>Skip</span>
-                            </button>
-                          )}
+          {/* MAIN CONTENT */}
+          <main className="flex min-w-0 flex-1 flex-col">
 
-                          <button
-                            type="button"
-                            onClick={() => handleCopyMessage(msg.id, msg.text)}
-                            aria-label="Copy response text"
-                            className="inline-flex items-center gap-1 text-gray-300 hover:text-white"
-                          >
-                            {copiedId === msg.id
-                              ? <Check className="w-3 h-3 text-emerald-400" />
-                              : <Copy className="w-3 h-3" />}
-                            <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
-                          </button>
+            {/* TOP HEADER */}
+            <header
+              className="flex h-16 shrink-0 items-center justify-between border-b px-4 md:px-6"
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.border
+              }}
+            >
+              <div className="flex items-center gap-3">
+                {!sidebarOpen && (
+                  <button
+                    onClick={() => setSidebarOpen(true)}
+                    className="p-2 hover:opacity-70 rounded-none"
+                    aria-label="Open sidebar"
+                  >
+                    <PanelLeftOpen size={20} />
+                  </button>
+                )}
 
-                          <button
-                            type="button"
-                            onClick={() => setFeedback(prev => ({
-                              ...prev,
-                              [msg.id]: 'up'
-                            }))}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border ${
-                              feedback[msg.id] === 'up'
-                                ? 'text-green-400 border-green-500'
-                                : 'text-gray-300 border-gray-600 hover:text-green-400'
+                <div>
+                  <h2 className="font-bold">
+                    {showSettings ? 'Settings' : 'AI Assistant'}
+                  </h2>
+                  <p className="text-xs" style={{ color: colors.muted }}>
+                    {showSettings
+                      ? 'Personalize your experience'
+                      : 'Your learning and career companion'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {!showSettings && (
+                  <button
+                    onClick={handleDownload}
+                    className="flex items-center gap-2 border px-3 py-2 text-xs font-semibold hover:opacity-70 rounded-none"
+                    style={{ borderColor: colors.border }}
+                    title="Download conversation"
+                  >
+                    <Download size={15} />
+                    <span className="hidden sm:inline">Download</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() => setIsFullscreen(!isFullscreen)}
+                  className="p-2 hover:opacity-70 rounded-none"
+                  title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                >
+                  {isFullscreen
+                    ? <Minimize2 size={19} />
+                    : <Maximize2 size={19} />}
+                </button>
+
+                <button
+                  onClick={() => {
+                    setIsOpen(false);
+                    setIsFullscreen(false);
+                  }}
+                  className="p-2 hover:opacity-70 rounded-none"
+                  title="Close assistant"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+            </header>
+
+            {/* SETTINGS SCREEN */}
+            {showSettings ? (
+              <section className="flex-1 overflow-y-auto p-5 md:p-8">
+                <div className="mx-auto max-w-3xl space-y-8">
+
+                  <div>
+                    <h3 className="mb-1 text-lg font-bold">
+                      Appearance
+                    </h3>
+                    <p className="text-sm" style={{ color: colors.muted }}>
+                      Customize how your AI Assistant looks.
+                    </p>
+                  </div>
+
+                  {/* THEME */}
+                  <div className="border p-5"
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border
+                    }}
+                  >
+                    <h4 className="mb-3 font-semibold">Theme</h4>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        onClick={() => setTheme('light')}
+                        className="flex items-center justify-center gap-2 border p-4 font-semibold rounded-none"
+                        style={{
+                          borderColor: theme === 'light' ? accent : colors.border,
+                          backgroundColor: theme === 'light'
+                            ? `${accent}18`
+                            : colors.surfaceAlt
+                        }}
+                      >
+                        <Sun size={18} />
+                        Light
+                      </button>
+
+                      <button
+                        onClick={() => setTheme('dark')}
+                        className="flex items-center justify-center gap-2 border p-4 font-semibold rounded-none"
+                        style={{
+                          borderColor: theme === 'dark' ? accent : colors.border,
+                          backgroundColor: theme === 'dark'
+                            ? `${accent}18`
+                            : colors.surfaceAlt
+                        }}
+                      >
+                        <Moon size={18} />
+                        Dark
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* FONT FAMILY */}
+                  <div className="border p-5"
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border
+                    }}
+                  >
+                    <h4 className="mb-3 font-semibold">Font Family</h4>
+
+                    <select
+                      value={fontFamily}
+                      onChange={event => setFontFamily(event.target.value)}
+                      className="w-full border p-3 outline-none rounded-none"
+                      style={{
+                        backgroundColor: colors.input,
+                        color: colors.text,
+                        borderColor: colors.border
+                      }}
+                    >
+                      <option value="Inter, system-ui, sans-serif">Inter</option>
+                      <option value="Arial, sans-serif">Arial</option>
+                      <option value="Georgia, serif">Georgia</option>
+                      <option value="'Courier New', monospace">Courier New</option>
+                    </select>
+                  </div>
+
+                  {/* FONT SIZE */}
+                  <div className="border p-5"
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border
+                    }}
+                  >
+                    <h4 className="mb-3 font-semibold">Font Size</h4>
+
+                    <div className="flex flex-wrap gap-2">
+                      {['12', '14', '16', '18', '20'].map(size => (
+                        <button
+                          key={size}
+                          onClick={() => setFontSize(size)}
+                          className="border px-4 py-2 font-semibold rounded-none"
+                          style={{
+                            borderColor: fontSize === size ? accent : colors.border,
+                            backgroundColor: fontSize === size
+                              ? `${accent}18`
+                              : colors.surfaceAlt
+                          }}
+                        >
+                          {size}px
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* ACCENT COLOUR */}
+                  <div className="border p-5"
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border
+                    }}
+                  >
+                    <h4 className="mb-3 font-semibold">Accent Colour</h4>
+
+                    <div className="flex flex-wrap gap-3">
+                      {ACCENT_PRESETS.map(preset => (
+                        <button
+                          key={preset.value}
+                          onClick={() => setAccent(preset.value)}
+                          className="flex items-center gap-2 border px-3 py-2 text-sm rounded-none"
+                          style={{
+                            borderColor: accent === preset.value
+                              ? colors.text
+                              : colors.border
+                          }}
+                        >
+                          <span
+                            className="h-5 w-5 border"
+                            style={{ backgroundColor: preset.value }}
+                          />
+                          {preset.name}
+                          {accent === preset.value && <Check size={15} />}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      onClick={resetAppearance}
+                      className="flex items-center gap-2 border px-4 py-3 text-sm font-semibold hover:opacity-70 rounded-none"
+                      style={{ borderColor: colors.border }}
+                    >
+                      <RotateCcw size={16} />
+                      Reset to Defaults
+                    </button>
+                  </div>
+
+                </div>
+              </section>
+            ) : (
+              <div className="flex min-h-0 flex-1 flex-col">
+                {/* CHAT AREA CONTINUES IN PART 3 */}
+              </div>
+            )}
+          </main>
+        </div>
+      )}
+    </>
+  );
+};
+                {/* CHAT MESSAGES */}
+                <section
+                  ref={conversationRef}
+                  className="flex-1 overflow-y-auto px-4 py-6 md:px-8"
+                  style={{ backgroundColor: colors.background }}
+                >
+                  <div className="mx-auto max-w-4xl space-y-6">
+
+                    {messages.map(message => {
+                      const displayText =
+                        message.isRevealing
+                          ? message.revealedText ?? ''
+                          : message.fullText ?? message.text;
+
+                      return (
+                        <div
+                          key={message.id}
+                          className={`flex ${
+                            message.sender === 'user'
+                              ? 'justify-end'
+                              : 'justify-start'
+                          }`}
+                        >
+                          <div
+                            className={`flex max-w-[90%] gap-3 md:max-w-[85%] ${
+                              message.sender === 'user'
+                                ? 'flex-row-reverse'
+                                : 'flex-row'
                             }`}
                           >
-                            <ThumbsUp className="w-4 h-4" />
-                            <span>Like</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setFeedback(prev => ({
-                              ...prev,
-                              [msg.id]: 'down'
-                            }))}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border ${
-                              feedback[msg.id] === 'down'
-                                ? 'text-red-400 border-red-500'
-                                : 'text-gray-300 border-gray-600 hover:text-red-400'
-                            }`}
-                          >
-                            <ThumbsDown className="w-4 h-4" />
-                            <span>Dislike</span>
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {msg.responseMeta && msg.responseMeta.citations.length > 0 && (
-                      <div className="mt-2.5 pt-2 border-t border-gray-700/80 space-y-1.5">
-                        <div className="text-[10px] font-bold text-emerald-400 flex items-center gap-1 uppercase tracking-wider">
-                          <BookOpen className="w-3 h-3" aria-hidden="true" />
-                          <span>Sources:</span>
-                        </div>
-
-                        {msg.responseMeta.citations.map((c, i) => {
-                          const safeHref = sanitizeHttpUrl(c.sourceUrl);
-
-                          return (
                             <div
-                              key={i}
-                              className="text-[11px] text-gray-300 bg-gray-900/80 p-2 rounded-lg border border-gray-800 space-y-0.5"
+                              className="flex h-9 w-9 shrink-0 items-center justify-center border"
+                              style={{
+                                backgroundColor: colors.surfaceAlt,
+                                borderColor: colors.border,
+                                color: accent
+                              }}
                             >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-semibold text-gray-100 truncate">
-                                  {c.title}{c.section ? ` · ${c.section}` : ''}
-                                </span>
+                              {message.sender === 'user'
+                                ? <span className="text-sm font-bold">U</span>
+                                : <Bot size={19} />}
+                            </div>
 
-                                {safeHref && (
-                                  <a
-                                    href={safeHref}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-blue-400 hover:underline flex items-center gap-0.5 shrink-0"
-                                  >
-                                    <span>Verify</span>
-                                    <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
-                                  </a>
+                            <div className="min-w-0">
+                              <div
+                                className="mb-1 flex items-center gap-2 text-xs font-semibold"
+                                style={{ color: colors.muted }}
+                              >
+                                {message.sender === 'user'
+                                  ? 'You'
+                                  : 'UpToSkills AI'}
+
+                                <span className="font-normal">
+                                  {message.timestamp}
+                                </span>
+                              </div>
+
+                              <div
+                                className="border px-4 py-3"
+                                style={{
+                                  backgroundColor:
+                                    message.sender === 'user'
+                                      ? `${accent}18`
+                                      : colors.surface,
+                                  borderColor:
+                                    message.sender === 'user'
+                                      ? accent
+                                      : colors.border,
+                                  color: colors.text
+                                }}
+                              >
+                                {message.sender === 'assistant' ? (
+                                  displayText ? (
+                                    <SafeMarkdownRenderer
+                                      content={displayText}
+                                    />
+                                  ) : (
+                                    <div className="flex items-center gap-2 py-2">
+                                      <span
+                                        className="h-2 w-2 animate-pulse"
+                                        style={{ backgroundColor: accent }}
+                                      />
+                                      <span
+                                        className="h-2 w-2 animate-pulse"
+                                        style={{
+                                          backgroundColor: accent,
+                                          animationDelay: '150ms'
+                                        }}
+                                      />
+                                      <span
+                                        className="h-2 w-2 animate-pulse"
+                                        style={{
+                                          backgroundColor: accent,
+                                          animationDelay: '300ms'
+                                        }}
+                                      />
+                                      <span
+                                        className="ml-2 text-xs"
+                                        style={{ color: colors.muted }}
+                                      >
+                                        Thinking...
+                                      </span>
+                                    </div>
+                                  )
+                                ) : (
+                                  <p className="whitespace-pre-wrap">
+                                    {message.text}
+                                  </p>
                                 )}
                               </div>
 
-                              <p className="text-[10px] text-gray-400 line-clamp-2">
-                                {c.excerpt}
-                              </p>
+                              {/* MESSAGE ACTIONS */}
+                              {message.sender === 'assistant' &&
+                                displayText && (
+                                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                                    <button
+                                      onClick={() => void handleCopy(message)}
+                                      className="flex items-center gap-1 border px-2 py-1 text-xs hover:opacity-70 rounded-none"
+                                      style={{ borderColor: colors.border }}
+                                    >
+                                      {copiedId === message.id
+                                        ? <Check size={13} />
+                                        : <Copy size={13} />}
+                                      {copiedId === message.id
+                                        ? 'Copied'
+                                        : 'Copy'}
+                                    </button>
+
+                                    <button
+                                      onClick={() =>
+                                        setFeedback(previous => ({
+                                          ...previous,
+                                          [message.id]: 'up'
+                                        }))
+                                      }
+                                      className="border p-1.5 hover:opacity-70 rounded-none"
+                                      style={{
+                                        borderColor:
+                                          feedback[message.id] === 'up'
+                                            ? accent
+                                            : colors.border,
+                                        color:
+                                          feedback[message.id] === 'up'
+                                            ? accent
+                                            : colors.muted
+                                      }}
+                                      title="Helpful response"
+                                    >
+                                      <ThumbsUp size={14} />
+                                    </button>
+
+                                    <button
+                                      onClick={() =>
+                                        setFeedback(previous => ({
+                                          ...previous,
+                                          [message.id]: 'down'
+                                        }))
+                                      }
+                                      className="border p-1.5 hover:opacity-70 rounded-none"
+                                      style={{
+                                        borderColor:
+                                          feedback[message.id] === 'down'
+                                            ? accent
+                                            : colors.border,
+                                        color:
+                                          feedback[message.id] === 'down'
+                                            ? accent
+                                            : colors.muted
+                                      }}
+                                      title="Not helpful"
+                                    >
+                                      <ThumbsDown size={14} />
+                                    </button>
+
+                                    {message.failedPrompt && (
+                                      <button
+                                        onClick={() => handleRetry(message)}
+                                        className="flex items-center gap-1 border px-2 py-1 text-xs hover:opacity-70 rounded-none"
+                                        style={{ borderColor: colors.border }}
+                                      >
+                                        <RefreshCw size={13} />
+                                        Retry
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+
+                              {/* SOURCES */}
+                              {message.sender === 'assistant' &&
+                                message.responseMeta?.sources &&
+                                message.responseMeta.sources.length > 0 && (
+                                  <div
+                                    className="mt-3 border p-3"
+                                    style={{
+                                      backgroundColor: colors.surfaceAlt,
+                                      borderColor: colors.border
+                                    }}
+                                  >
+                                    <div className="mb-2 flex items-center gap-2 text-xs font-bold">
+                                      <BookOpen size={14} />
+                                      Sources
+                                    </div>
+
+                                    <div className="space-y-2">
+                                      {message.responseMeta.sources.map(
+                                        (source: any, index: number) => {
+                                          const sourceUrl = sanitizeHttpUrl(
+                                            source.url ||
+                                            source.link ||
+                                            ''
+                                          );
+
+                                          return (
+                                            <div
+                                              key={`${message.id}-source-${index}`}
+                                              className="text-xs"
+                                            >
+                                              {sourceUrl ? (
+                                                <a
+                                                  href={sourceUrl}
+                                                  target="_blank"
+                                                  rel="noopener noreferrer"
+                                                  className="flex items-center gap-2 underline"
+                                                  style={{ color: accent }}
+                                                >
+                                                  <ExternalLink size={12} />
+                                                  {source.title ||
+                                                    source.name ||
+                                                    `Source ${index + 1}`}
+                                                </a>
+                                              ) : (
+                                                <span style={{ color: colors.text }}>
+                                                  {source.title ||
+                                                    source.name ||
+                                                    `Source ${index + 1}`}
+                                                </span>
+                                              )}
+                                            </div>
+                                          );
+                                        }
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
                             </div>
-                          );
-                        })}
-                      </div>
-                    )}
+                          </div>
+                        </div>
+                      );
+                    })}
 
-                    {msg.responseMeta?.blocked && (
-                      <div className="mt-1.5 text-[11px] text-red-400 flex items-center gap-1 font-semibold">
-                        <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Security Policy Enforced</span>
-                      </div>
-                    )}
+                    <div ref={messagesEndRef} />
                   </div>
+                </section>
 
-                  <span className="text-[10px] text-gray-400 mt-1 px-1">
-                    {msg.timestamp}
-                  </span>
-                </div>
-              ))}
-
-              {isTyping && (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  aria-label="Assistant is thinking"
-                  className="flex items-center gap-3 text-xs text-gray-200 bg-gray-800/80 p-3 rounded-xl w-56 border border-gray-700/80"
+                {/* MESSAGE INPUT */}
+                <footer
+                  className="shrink-0 border-t p-4 md:px-8 md:py-5"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border
+                  }}
                 >
-                  <span className="flex items-center gap-1" aria-hidden="true">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-400 ai-thinking-dot"></span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 ai-thinking-dot"></span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-purple-400 ai-thinking-dot"></span>
-                  </span>
-                  <span className="ai-status-shimmer rounded">Thinking…</span>
-                </div>
-              )}
+                  <div className="mx-auto max-w-4xl">
+                    <form
+                      onSubmit={event => {
+                        event.preventDefault();
+                        handleSend();
+                      }}
+                      className="flex items-end gap-2 border p-2"
+                      style={{
+                        backgroundColor: colors.input,
+                        borderColor: colors.border
+                      }}
+                    >
+                      <input
+                        ref={inputRef}
+                        value={input}
+                        onChange={event => setInput(event.target.value)}
+                        placeholder="Ask anything about learning, technology or careers..."
+                        disabled={isTyping}
+                        className="min-w-0 flex-1 bg-transparent px-3 py-3 outline-none"
+                        style={{ color: colors.text }}
+                      />
 
-              <div ref={messagesEndRef} />
-            </div>
-          )}
+                      <button
+                        type="button"
+                        onClick={startVoiceInput}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center border hover:opacity-70 rounded-none"
+                        style={{
+                          borderColor: isListening ? accent : colors.border,
+                          color: isListening ? accent : colors.text
+                        }}
+                        title={isListening ? 'Stop voice input' : 'Voice input'}
+                      >
+                        {isListening
+                          ? <MicOff size={19} />
+                          : <Mic size={19} />}
+                      </button>
 
-          <div className="px-3 py-2 bg-gray-900/90 border-t border-gray-800 flex flex-wrap items-center gap-1.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() => {
-                setInput('What is UpToSkills?');
-                inputRef.current?.focus();
-              }}
-              className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
-            >
-              What is UpToSkills?
-            </button>
+                      {isTyping ? (
+                        <button
+                          type="button"
+                          onClick={handleStop}
+                          className="flex h-11 w-11 shrink-0 items-center justify-center border text-white rounded-none"
+                          style={{
+                            backgroundColor: '#dc2626',
+                            borderColor: '#dc2626'
+                          }}
+                          title="Stop response"
+                        >
+                          <Square size={17} />
+                        </button>
+                      ) : (
+                        <button
+                          type="submit"
+                          disabled={!input.trim()}
+                          className="flex h-11 w-11 shrink-0 items-center justify-center border text-white transition disabled:cursor-not-allowed disabled:opacity-40 rounded-none"
+                          style={{
+                            backgroundColor: accent,
+                            borderColor: accent
+                          }}
+                          title="Send message"
+                        >
+                          <Send size={18} />
+                        </button>
+                      )}
+                    </form>
 
-            <button
-              type="button"
-              onClick={() => {
-                setInput('How can I find internship opportunities?');
-                inputRef.current?.focus();
-              }}
-              className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
-            >
-              Internships
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setInput('What learning resources are available?');
-                inputRef.current?.focus();
-              }}
-              className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
-            >
-              Learning Resources
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setInput('How do I access my dashboard?');
-                inputRef.current?.focus();
-              }}
-              className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
-            >
-              Dashboard
-            </button>
-          </div>
-
-          <form
-            onSubmit={handleSend}
-            className="p-3 bg-[#1f2937] border-t border-gray-700 flex items-center gap-2"
-          >
-            <label htmlFor="public-ai-input" className="sr-only">
-              Ask the UpToSkills AI Assistant
-            </label>
-
-            <input
-              id="public-ai-input"
-              ref={inputRef}
-              type="text"
-              maxLength={4000}
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              disabled={isTyping}
-              placeholder="Ask anything (Python, AI, internships, resumes)..."
-              className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 disabled:opacity-50"
-            />
-
-            <button
-              type="button"
-              onClick={toggleVoiceInput}
-              disabled={isTyping}
-              title={isListening ? 'Stop voice input' : 'Start voice input'}
-              aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
-              aria-pressed={isListening}
-              className={`p-2 sm:p-2.5 rounded-xl text-white transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center ${
-                isListening
-                  ? 'bg-red-600 hover:bg-red-500 animate-pulse'
-                  : 'bg-gray-700 hover:bg-gray-600'
-              }`}
-            >
-              {isListening ? (
-                <MicOff className="w-4 h-4" />
-              ) : (
-                <Mic className="w-4 h-4" />
-              )}
-            </button>
-
-            {isTyping ? (
-              <button
-                type="button"
-                onClick={handleStop}
-                className="p-2 sm:p-2.5 rounded-xl bg-red-600 text-white hover:bg-red-500 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
-                aria-label="Stop response generation"
-              >
-                <Square className="w-4 h-4" />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!input.trim()}
-                className="p-2 sm:p-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
-                aria-label="Send query"
-              >
-                <Send className="w-4 h-4" />
-              </button>
+                    <p
+                      className="mt-2 text-center text-xs"
+                      style={{ color: colors.muted }}
+                    >
+                      UpToSkills AI can make mistakes. Verify important information.
+                    </p>
+                  </div>
+                </footer>
+              </div>
             )}
-          </form>
-        </div>
-      )}
-    </div>
-  );
-};
