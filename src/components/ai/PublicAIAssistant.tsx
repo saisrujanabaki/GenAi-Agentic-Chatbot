@@ -20,10 +20,7 @@ import {
   ThumbsUp,
   ThumbsDown,
   Mic,
-  MicOff,
-  Settings,
-  Maximize2,
-  Minimize2
+  MicOff
 } from 'lucide-react';
 import { aiProvider } from '../../services/aiProvider';
 import { useDraggableAssistant } from '../../hooks/useDraggableAssistant';
@@ -117,17 +114,6 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
   });
 
   const [showHistory, setShowHistory] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [responseStyle, setResponseStyle] = useState(
-    () => localStorage.getItem('public-ai-response-style') || 'balanced'
-  );
-  const [preferredLanguage, setPreferredLanguage] = useState(
-    () => localStorage.getItem('public-ai-language') || 'English'
-  );
-  const [notificationsEnabled, setNotificationsEnabled] = useState(
-    () => localStorage.getItem('public-ai-notifications') !== 'false'
-  );
 
   const openChatFromHistory = (chat: ChatSession) => {
     handleStop();
@@ -577,11 +563,8 @@ const panelWidth = Math.min(520, viewport.width - 16);
         <div
           role="dialog"
           aria-label="UpToSkills AI Assistant"
-          className={isFullscreen
-            ? "fixed inset-0 z-[100] w-screen h-[100dvh] rounded-none bg-[#1f2937] border-0 shadow-2xl flex flex-col overflow-hidden"
-            : "w-[calc(100vw-1rem)] sm:w-[650px] max-w-[min(650px,calc(100vw-1rem))] h-[min(560px,calc(100dvh-5.5rem))] rounded-2xl bg-[#1f2937] border border-gray-700 shadow-2xl flex flex-col overflow-hidden"
-          }
-          style={isFullscreen ? undefined : { transform: `translate(${panelOffsetX}px, ${panelOffsetY}px)` }}
+          className="w-[calc(100vw-1rem)] sm:w-[650px] max-w-[min(650px,calc(100vw-1rem))] h-[min(560px,calc(100dvh-5.5rem))] rounded-2xl bg-[#1f2937] border border-gray-700 shadow-2xl flex flex-col overflow-hidden"
+          style={{ transform: `translate(${panelOffsetX}px, ${panelOffsetY}px)` }}
         >
 <div
   onPointerDown={(e) => {
@@ -677,18 +660,6 @@ const panelWidth = Math.min(520, viewport.width - 16);
       Corner
     </button>
 
-    {/* Full screen */}
-    <button
-      type="button"
-      onClick={() => setIsFullscreen(prev => !prev)}
-      title={isFullscreen ? 'Exit full screen' : 'Full screen'}
-      aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
-      aria-pressed={isFullscreen}
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 text-white hover:text-blue-400 active:text-blue-400 transition-colors"
-    >
-      {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-    </button>
-
     {/* Close */}
     <button
       type="button"
@@ -702,110 +673,7 @@ const panelWidth = Math.min(520, viewport.width - 16);
 
   </div>
 </div>
-          {showSettings ? (
-            <div className="flex-1 overflow-y-auto p-5 bg-[#111827]/90 text-white">
-              <div className="flex items-center justify-between gap-3 mb-5">
-                <div>
-                  <h3 className="text-lg font-bold">AI Assistant Settings</h3>
-                  <p className="text-xs text-gray-400 mt-1">Manage your chat experience.</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowSettings(false)}
-                  className="px-3 py-2 rounded-lg text-sm text-blue-300 hover:text-white hover:bg-gray-800"
-                >
-                  Back to chat
-                </button>
-              </div>
-
-              <div className="space-y-4 max-w-2xl">
-                <section className="rounded-xl border border-gray-700 bg-gray-800/70 p-4">
-                  <h4 className="font-semibold text-sm mb-1">Appearance</h4>
-                  <p className="text-xs text-gray-400">The assistant currently follows its existing site appearance.</p>
-                </section>
-
-                <section className="rounded-xl border border-gray-700 bg-gray-800/70 p-4">
-                  <label htmlFor="public-ai-response-style" className="block font-semibold text-sm mb-2">AI response style</label>
-                  <select
-                    id="public-ai-response-style"
-                    value={responseStyle}
-                    onChange={(event) => {
-                      setResponseStyle(event.target.value);
-                      localStorage.setItem('public-ai-response-style', event.target.value);
-                    }}
-                    className="w-full rounded-lg bg-gray-900 border border-gray-600 px-3 py-2 text-sm text-white"
-                  >
-                    <option value="concise">Short and concise</option>
-                    <option value="balanced">Balanced</option>
-                    <option value="detailed">Detailed explanations</option>
-                  </select>
-                  <p className="text-xs text-gray-400 mt-2">Saved as your preference. It does not yet change the AI service prompt.</p>
-                </section>
-
-                <section className="rounded-xl border border-gray-700 bg-gray-800/70 p-4">
-                  <label htmlFor="public-ai-language" className="block font-semibold text-sm mb-2">Preferred language</label>
-                  <select
-                    id="public-ai-language"
-                    value={preferredLanguage}
-                    onChange={(event) => {
-                      setPreferredLanguage(event.target.value);
-                      localStorage.setItem('public-ai-language', event.target.value);
-                    }}
-                    className="w-full rounded-lg bg-gray-900 border border-gray-600 px-3 py-2 text-sm text-white"
-                  >
-                    <option>English</option>
-                    <option>Hindi</option>
-                    <option>Telugu</option>
-                  </select>
-                  <p className="text-xs text-gray-400 mt-2">Saved as your preference; ask the assistant in your preferred language.</p>
-                </section>
-
-                <section className="rounded-xl border border-gray-700 bg-gray-800/70 p-4 flex items-center justify-between gap-4">
-                  <div>
-                    <h4 className="font-semibold text-sm">Notifications</h4>
-                    <p className="text-xs text-gray-400 mt-1">Save your notification preference on this device.</p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={notificationsEnabled}
-                    onClick={() => {
-                      const next = !notificationsEnabled;
-                      setNotificationsEnabled(next);
-                      localStorage.setItem('public-ai-notifications', String(next));
-                    }}
-                    className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${notificationsEnabled ? 'bg-blue-600' : 'bg-gray-600'}`}
-                  >
-                    <span className={`mt-1 h-4 w-4 rounded-full bg-white transition-transform ${notificationsEnabled ? 'translate-x-6' : 'translate-x-1'}`} />
-                  </button>
-                </section>
-
-                <section className="rounded-xl border border-red-900/70 bg-red-950/20 p-4">
-                  <h4 className="font-semibold text-sm text-red-300">Privacy & chat history</h4>
-                  <p className="text-xs text-gray-400 mt-1 mb-3">Delete the conversations saved by this assistant on this device.</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!window.confirm('Clear all saved AI Assistant conversations from this device?')) return;
-                      localStorage.removeItem('public-ai-chat-history');
-                      setChatHistory([]);
-                      activeChatIdRef.current = null;
-                      setMessages([{
-                        id: 'welcome',
-                        sender: 'assistant',
-                        text: "👋 Hello! Welcome to UpToSkills AI Assistant!\\n\\nI'm here to help you learn, grow, and prepare for your career.\\n\\nWhat would you like to explore today?",
-                        timestamp: 'Just now'
-                      }]);
-                      setShowSettings(false);
-                    }}
-                    className="px-3 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold"
-                  >
-                    Clear saved chat history
-                  </button>
-                </section>
-              </div>
-            </div>
-          ) : showHistory ? (
+          {showHistory ? (
             <div className="flex-1 overflow-y-auto p-4 bg-[#111827]/80">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-white font-bold">Chat History</h3>
@@ -1035,21 +903,7 @@ const panelWidth = Math.min(520, viewport.width - 16);
             </div>
           )}
 
-          {!showSettings && !showHistory && (
           <div className="px-3 py-2 bg-gray-900/90 border-t border-gray-800 flex flex-wrap items-center gap-1.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() => {
-                setShowHistory(false);
-                setShowSettings(true);
-              }}
-              title="AI Assistant Settings"
-              aria-label="AI Assistant Settings"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-gray-800 text-gray-200 hover:text-blue-300 hover:bg-gray-700 border border-gray-700 whitespace-nowrap transition-colors"
-            >
-              <Settings className="w-3.5 h-3.5" />
-              Settings
-            </button>
             <button
               type="button"
               onClick={() => {
@@ -1094,9 +948,7 @@ const panelWidth = Math.min(520, viewport.width - 16);
               Dashboard
             </button>
           </div>
-          )}
 
-          {!showSettings && !showHistory && (
           <form
             onSubmit={handleSend}
             className="p-3 bg-[#1f2937] border-t border-gray-700 flex items-center gap-2"
@@ -1157,7 +1009,6 @@ const panelWidth = Math.min(520, viewport.width - 16);
               </button>
             )}
           </form>
-          )}
         </div>
       )}
     </div>
