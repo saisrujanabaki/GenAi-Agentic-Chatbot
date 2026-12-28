@@ -1009,15 +1009,6 @@ export const PublicAIAssistant: React.FC<{
               </section>
             ) : (
               <div className="flex min-h-0 flex-1 flex-col">
-                {/* CHAT AREA CONTINUES IN PART 3 */}
-              </div>
-            )}
-          </main>
-        </div>
-      )}
-    </>
-  );
-};
                 {/* CHAT MESSAGES */}
                 <section
                   ref={conversationRef}
