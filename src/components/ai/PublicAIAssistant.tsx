@@ -1198,61 +1198,55 @@ export const PublicAIAssistant: React.FC<{
 
                               {/* SOURCES */}
                               {message.sender === 'assistant' &&
-                               (message.responseMeta as any)?.sources &&
-                                message.responseMeta.sources.length > 0 && (
-                                  <div
-                                    className="mt-3 border p-3"
-                                    style={{
-                                      backgroundColor: colors.surfaceAlt,
-                                      borderColor: colors.border
-                                    }}
-                                  >
-                                    <div className="mb-2 flex items-center gap-2 text-xs font-bold">
-                                      <BookOpen size={14} />
-                                      Sources
-                                    </div>
+  (message.responseMeta as any)?.sources &&
+  (message.responseMeta as any).sources.length > 0 && (
+    <div
+      className="mt-3 border p-3"
+      style={{
+        backgroundColor: colors.surfaceAlt,
+        borderColor: colors.border
+      }}
+    >
+      <div className="mb-2 flex items-center gap-2 text-xs font-bold">
+        <BookOpen size={14} />
+        Sources
+      </div>
 
-                                    <div className="space-y-2">
-                                      {message.responseMeta.sources.map(
-                                        (source: any, index: number) => {
-                                          const sourceUrl = sanitizeHttpUrl(
-                                            source.url ||
-                                            source.link ||
-                                            ''
-                                          );
+      <div className="space-y-2">
+        {(message.responseMeta as any).sources.map(
+          (source: any, index: number) => {
+            const sourceUrl = sanitizeHttpUrl(
+              source.url || source.link || ''
+            );
 
-                                          return (
-                                            <div
-                                              key={`${message.id}-source-${index}`}
-                                              className="text-xs"
-                                            >
-                                              {sourceUrl ? (
-                                                <a
-                                                  href={sourceUrl}
-                                                  target="_blank"
-                                                  rel="noopener noreferrer"
-                                                  className="flex items-center gap-2 underline"
-                                                  style={{ color: accent }}
-                                                >
-                                                  <ExternalLink size={12} />
-                                                  {source.title ||
-                                                    source.name ||
-                                                    `Source ${index + 1}`}
-                                                </a>
-                                              ) : (
-                                                <span style={{ color: colors.text }}>
-                                                  {source.title ||
-                                                    source.name ||
-                                                    `Source ${index + 1}`}
-                                                </span>
-                                              )}
-                                            </div>
-                                          );
-                                        }
-                                      )}
-                                    </div>
-                                  </div>
-                                )}
+            return (
+              <div
+                key={`${message.id}-source-${index}`}
+                className="text-xs"
+              >
+                {sourceUrl ? (
+                  <a
+                    href={sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 underline"
+                    style={{ color: accent }}
+                  >
+                    <ExternalLink size={12} />
+                    {source.title || source.name || `Source ${index + 1}`}
+                  </a>
+                ) : (
+                  <span style={{ color: colors.text }}>
+                    {source.title || source.name || `Source ${index + 1}`}
+                  </span>
+                )}
+              </div>
+            );
+          }
+        )}
+      </div>
+    </div>
+  )}
                             </div>
                           </div>
                         </div>
