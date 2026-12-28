@@ -1356,3 +1356,9 @@ export const PublicAIAssistant: React.FC<{
                 </footer>
               </div>
             )}
+          </main>
+        </div>
+      )}
+    </>
+  );
+};
