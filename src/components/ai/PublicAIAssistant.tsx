@@ -567,22 +567,24 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
   const settingsBorder = dark ? '#374151' : '#e5e7eb';
 
   return (
-    <div
-      ref={drag.containerRef}
-      style={
-        isExpanded
-          ? {
-              position: 'fixed',
-              inset: 0,
-              left: 0,
-              top: 0,
-              transform: 'none',
-              zIndex: 100
-            }
-          : drag.style
-      }
-      className={`fixed ${isExpanded ? 'inset-0 z-[100]' : 'z-50'}`}
-    >
+   <div
+  ref={drag.containerRef}
+  style={
+    isExpanded
+      ? {
+          position: 'fixed',
+          inset: 0,
+          left: 0,
+          top: 0,
+          width: '100vw',
+          height: '100dvh',
+          transform: 'none',
+          zIndex: 2147483647
+        }
+      : drag.style
+  }
+  className={`fixed ${isExpanded ? 'inset-0' : 'z-50'}`}
+>
       {!isOpen && (
         <button
           ref={launcherRef}
