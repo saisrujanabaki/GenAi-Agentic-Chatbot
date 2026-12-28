@@ -1,29 +1,13 @@
+
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
-  Bot,
-  X,
-  Send,
-  BookOpen,
-  AlertCircle,
-  ShieldCheck,
-  ExternalLink,
-  Cpu,
-  Copy,
-  Check,
-  Square,
-  RefreshCw,
-  LocateFixed,
-  History,
-  MessageSquare,
-  Plus,
-  Download,
-  ThumbsUp,
-  ThumbsDown,
-  Mic,
-  MicOff
+  Bot, Send, BookOpen, AlertCircle, ShieldCheck, ExternalLink,
+  Cpu, Copy, Check, Square, RefreshCw, History, MessageSquare,
+  Plus, Download, ThumbsUp, ThumbsDown, Mic, MicOff, Settings,
+  Sun, Moon, RotateCcw, X, Menu, Trash2, PanelLeftClose
 } from 'lucide-react';
+
 import { aiProvider } from '../../services/aiProvider';
-import { useDraggableAssistant } from '../../hooks/useDraggableAssistant';
 import { isAssistantProgressiveRevealEnabled } from '../../services/assistantReveal';
 import type { RagResponse, ConversationMessage } from '../../types';
 import { BrandLogo } from '../common/BrandLogo';
@@ -49,11 +33,303 @@ interface ChatSession {
   messages: Message[];
 }
 
-export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initiallyOpen = false }) => {
+type ThemeMode = 'light' | 'dark';
+
+const ACCENTS = [
+  { name: 'Blue', value: '#2563eb' },
+  { name: 'Purple', value: '#7c3aed' },
+  { name: 'Green', value: '#059669' },
+  { name: 'Pink', value: '#db2777' },
+  { name: 'Orange', value: '#ea580c' },
+  { name: 'Red', value: '#dc2626' }
+];
+
+const WELCOME_MESSAGE: Message = {
+  id: 'welcome',
+  sender: 'assistant',
+  text: "👋 Hello! Welcome to UpToSkills AI Assistant!\n\nI'm here to help you learn, grow, and prepare for your career.\n\n✨ **What I can help you with:**\n\n💻 **Technical Learning**\nPython, AI/ML, Cloud and Web Development.\n\n🎯 **Career Preparation**\nInterview preparation, resume tips and professional emails.\n\n🚀 **UpToSkills Programs**\nInternships, Skill Leagues and AI career tools.\n\nWhat would you like to explore today?",
+  timestamp: 'Just now'
+};
+
+export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
+  initiallyOpen = false
+}) => {
   const [isOpen, setIsOpen] = useState(initiallyOpen);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+
   const [input, setInput] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Record<string, 'up' | 'down'>>({});
+  const [providerStatus, setProviderStatus] = useState(() => aiProvider.getStatus());
+
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    try {
+      return (localStorage.getItem('public-ai-theme') as ThemeMode) || 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  const [fontFamily, setFontFamily] = useState(() => {
+    try {
+      return localStorage.getItem('public-ai-font') || 'Inter';
+    } catch {
+      return 'Inter';
+    }
+  });
+
+  const [fontSize, setFontSize] = useState(() => {
+    try {
+      return Number(localStorage.getItem('public-ai-font-size')) || 14;
+    } catch {
+      return 14;
+    }
+  });
+
+  const [accent, setAccent] = useState(() => {
+    try {
+      return localStorage.getItem('public-ai-accent') || '#2563eb';
+    } catch {
+      return '#2563eb';
+    }
+  });
+
+  const [chatHistory, setChatHistory] = useState<ChatSession[]>(() => {
+    try {
+      const saved = localStorage.getItem('public-ai-chat-history');
+      return saved ? JSON.parse(saved) as ChatSession[] : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
+
   const recognitionRef = useRef<any>(null);
+  const activeChatIdRef = useRef<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const conversationRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const revealTimers = useRef<Map<string, number>>(new Map());
+
+  const progressiveRevealEnabled = isAssistantProgressiveRevealEnabled();
+
+  const isLight = theme === 'light';
+
+  const colors = {
+    background: isLight ? '#ffffff' : '#111827',
+    sidebar: isLight ? '#f3f4f6' : '#0b1220',
+    surface: isLight ? '#ffffff' : '#1f2937',
+    message: isLight ? '#f3f4f6' : '#243247',
+    text: isLight ? '#111827' : '#f9fafb',
+    muted: isLight ? '#6b7280' : '#9ca3af',
+    border: isLight ? '#d1d5db' : '#374151',
+    input: isLight ? '#ffffff' : '#111827'
+  };
+
+  useEffect(() => {
+    localStorage.setItem('public-ai-theme', theme);
+    localStorage.setItem('public-ai-font', fontFamily);
+    localStorage.setItem('public-ai-font-size', String(fontSize));
+    localStorage.setItem('public-ai-accent', accent);
+  }, [theme, fontFamily, fontSize, accent]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    let active = true;
+
+    void aiProvider.refreshStatus().then(status => {
+      if (active) setProviderStatus(status);
+    }).catch(() => {});
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      active = false;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (messages.length <= 1) return;
+
+    const sessionId = activeChatIdRef.current ?? `chat-${Date.now()}`;
+    activeChatIdRef.current = sessionId;
+
+    setChatHistory(previous => {
+      const firstUserMessage = messages.find(message => message.sender === 'user');
+
+      const session: ChatSession = {
+        id: sessionId,
+        title: firstUserMessage?.text.slice(0, 40) || 'New conversation',
+        updatedAt: new Date().toISOString(),
+        messages
+      };
+
+      const updated = [
+        session,
+        ...previous.filter(chat => chat.id !== sessionId)
+      ].slice(0, 20);
+
+      try {
+        localStorage.setItem('public-ai-chat-history', JSON.stringify(updated));
+      } catch (error) {
+        console.error('Unable to save chat history:', error);
+      }
+
+      return updated;
+    });
+  }, [messages]);
+
+  useEffect(() => {
+    if (!isOpen || showSettings || showHistory) return;
+
+    const conversation = conversationRef.current;
+    if (conversation) {
+      conversation.scrollTo({
+        top: conversation.scrollHeight,
+        behavior: 'smooth'
+      });
+    }
+  }, [messages, isTyping, isOpen, showSettings, showHistory]);
+
+  const cancelReveal = useCallback((messageId?: string) => {
+    if (messageId) {
+      const timer = revealTimers.current.get(messageId);
+      if (timer) window.clearTimeout(timer);
+      revealTimers.current.delete(messageId);
+    } else {
+      revealTimers.current.forEach(timer => window.clearTimeout(timer));
+      revealTimers.current.clear();
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => cancelReveal();
+  }, [cancelReveal]);
+
+  const revealMessage = useCallback((messageId: string, fullText: string) => {
+    if (!progressiveRevealEnabled) {
+      setMessages(previous => previous.map(message =>
+        message.id === messageId
+          ? { ...message, revealedText: fullText, isRevealing: false }
+          : message
+      ));
+      return;
+    }
+
+    let index = 0;
+    const chunkSize = fullText.length > 1200 ? 14 : 7;
+
+    const step = () => {
+      index = Math.min(fullText.length, index + chunkSize);
+      const done = index >= fullText.length;
+
+      setMessages(previous => previous.map(message =>
+        message.id === messageId
+          ? {
+              ...message,
+              revealedText: fullText.slice(0, index),
+              isRevealing: !done
+            }
+          : message
+      ));
+
+      if (!done) {
+        const timer = window.setTimeout(step, 18);
+        revealTimers.current.set(messageId, timer);
+      } else {
+        revealTimers.current.delete(messageId);
+      }
+    };
+
+    step();
+  }, [progressiveRevealEnabled]);
+
+  const handleStop = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    cancelReveal();
+    setIsTyping(false);
+
+    setMessages(previous => previous.map(message =>
+      message.isRevealing
+        ? {
+            ...message,
+            revealedText: message.fullText ?? message.text,
+            isRevealing: false
+          }
+        : message
+    ));
+  };
+
+  const handleNewChat = () => {
+    handleStop();
+    activeChatIdRef.current = null;
+    setMessages([WELCOME_MESSAGE]);
+    setInput('');
+    setShowHistory(false);
+    setShowSettings(false);
+  };
+
+  const openChatFromHistory = (chat: ChatSession) => {
+    handleStop();
+    activeChatIdRef.current = chat.id;
+    setMessages(chat.messages);
+    setShowHistory(false);
+    setShowSettings(false);
+  };
+
+  const handleDeleteChat = (chatId: string) => {
+    setChatHistory(previous => {
+      const updated = previous.filter(chat => chat.id !== chatId);
+      localStorage.setItem('public-ai-chat-history', JSON.stringify(updated));
+      return updated;
+    });
+
+    if (activeChatIdRef.current === chatId) {
+      handleNewChat();
+    }
+  };
+
+  const handleCopyMessage = (id: string, text: string) => {
+    navigator.clipboard?.writeText(text);
+    setCopiedId(id);
+    window.setTimeout(() => setCopiedId(null), 1800);
+  };
+
+  const handleDownloadChat = () => {
+    const chatText = messages.map(message => {
+      const sender = message.sender === 'user' ? 'You' : 'UpToSkills AI Assistant';
+      return `[${message.timestamp}] ${sender}:\n${message.text}`;
+    }).join('\n\n----------------------------------------\n\n');
+
+    const blob = new Blob([
+      'UpToSkills AI Assistant - Chat History\n',
+      `Downloaded: ${new Date().toLocaleString()}\n\n`,
+      chatText
+    ], { type: 'text/plain;charset=utf-8' });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `UpToSkills-Chat-${new Date().toISOString().slice(0, 10)}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const toggleVoiceInput = () => {
     if (isListening) {
@@ -68,8 +344,7 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
     };
 
     const SpeechRecognition =
-      speechWindow.SpeechRecognition ||
-      speechWindow.webkitSpeechRecognition;
+      speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
       alert('Voice input is not supported. Please use Google Chrome.');
@@ -85,7 +360,6 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
       const transcript = Array.from(event.results)
         .map((result: any) => result[0]?.transcript || '')
         .join(' ');
-
       setInput(transcript);
     };
 
@@ -104,301 +378,11 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
     setIsListening(true);
   };
 
-  const [chatHistory, setChatHistory] = useState<ChatSession[]>(() => {
-    try {
-      const saved = localStorage.getItem('public-ai-chat-history');
-      return saved ? JSON.parse(saved) as ChatSession[] : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [showHistory, setShowHistory] = useState(false);
-
-  const openChatFromHistory = (chat: ChatSession) => {
-    handleStop();
-    activeChatIdRef.current = chat.id;
-    setMessages(chat.messages);
-    setShowHistory(false);
-  };
-
-  const activeChatIdRef = useRef<string | null>(null);
-
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 'welcome',
-      sender: 'assistant',
-      text: "👋 Hello! Welcome to UpToSkills AI Assistant!\n\nI'm here to help you learn, grow, and prepare for your career.\n\n✨ **What I can help you with:**\n\n💻 **Technical Learning**\nPython, AI/ML, Cloud and Web Development.\n\n🎯 **Career Preparation**\nInterview preparation, resume tips and professional emails.\n\n🚀 **UpToSkills Programs**\nInternships, Skill Leagues and AI career tools.\n\nWhat would you like to explore today?",
-      timestamp: 'Just now'
-    }
-  ]);
-
-  useEffect(() => {
-    if (messages.length <= 1) return;
-
-    const sessionId = activeChatIdRef.current ?? `chat-${Date.now()}`;
-    activeChatIdRef.current = sessionId;
-
-    setChatHistory((previous) => {
-      const firstUserMessage = messages.find(
-        (message) => message.sender === 'user'
-      );
-
-      const session: ChatSession = {
-        id: sessionId,
-        title: firstUserMessage?.text.slice(0, 40) || 'New conversation',
-        updatedAt: new Date().toISOString(),
-        messages,
-      };
-
-      const updatedHistory = [
-        session,
-        ...previous.filter((chat) => chat.id !== sessionId),
-      ].slice(0, 20);
-
-      try {
-        localStorage.setItem(
-          'public-ai-chat-history',
-          JSON.stringify(updatedHistory)
-        );
-      } catch (error) {
-        console.error('Unable to save chat history:', error);
-      }
-
-      return updatedHistory;
-    });
-  }, [messages]);
-
-  const [isTyping, setIsTyping] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<Record<string, 'up' | 'down'>>({});
-  const [providerStatus, setProviderStatus] = useState(() => aiProvider.getStatus());
-
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const conversationRef = useRef<HTMLDivElement>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const launcherRef = useRef<HTMLButtonElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const drag = useDraggableAssistant({ scope: 'public' });
-
-  const [viewport, setViewport] = useState({
-    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
-    height: typeof window !== 'undefined' ? window.innerHeight : 800
-  });
-
-  const shouldAutoScrollRef = useRef(true);
-  const revealTimers = useRef<Map<string, number>>(new Map());
-  const progressiveRevealEnabled = isAssistantProgressiveRevealEnabled();
-
-  useEffect(() => {
-    if (!isOpen) return;
-    let active = true;
-
-    void aiProvider.refreshStatus()
-      .then(status => {
-        if (active) setProviderStatus(status);
-      })
-      .catch(() => {
-        /* Provider status is optional; local engine remains available. */
-      });
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsOpen(false);
-        launcherRef.current?.focus();
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-
-    return () => {
-      active = false;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const conversation = conversationRef.current;
-
-    if (conversation) {
-      conversation.scrollTop = 0;
-    }
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const onResize = () => {
-      setViewport({
-        width: window.innerWidth,
-        height: window.innerHeight
-      });
-    };
-
-    window.addEventListener('resize', onResize);
-    window.addEventListener('orientationchange', onResize);
-
-    return () => {
-      window.removeEventListener('resize', onResize);
-      window.removeEventListener('orientationchange', onResize);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const conversation = conversationRef.current;
-    if (!conversation) return;
-
-    const handleScroll = () => {
-      const nearBottom =
-        conversation.scrollHeight -
-        conversation.scrollTop -
-        conversation.clientHeight < 100;
-
-      shouldAutoScrollRef.current = nearBottom;
-    };
-
-    conversation.addEventListener('scroll', handleScroll, { passive: true });
-
-    return () => conversation.removeEventListener('scroll', handleScroll);
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    if (!shouldAutoScrollRef.current) return;
-
-    const conversation = conversationRef.current;
-
-    if (conversation) {
-      conversation.scrollTo({
-        top: conversation.scrollHeight,
-        behavior: 'smooth'
-      });
-    }
-  }, [messages, isTyping, isOpen]);
-
-  const handleStop = () => {
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
-    cancelReveal();
-
-    setMessages(prev => prev.map(message =>
-      message.isRevealing
-        ? {
-            ...message,
-            revealedText: message.fullText ?? message.text,
-            isRevealing: false
-          }
-        : message
-    ));
-
-    setIsTyping(false);
-  };
-
-  const handleCopyMessage = (id: string, text: string) => {
-    navigator.clipboard?.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 1800);
-  };
-
-  // NEW FEATURE: Download complete conversation
-  const handleDownloadChat = () => {
-    if (messages.length === 0) {
-      alert('There is no conversation to download.');
-      return;
-    }
-
-    const chatText = messages
-      .map((message) => {
-        const sender =
-          message.sender === 'user' ? 'You' : 'UpToSkills AI Assistant';
-
-        return `[${message.timestamp}] ${sender}:\n${message.text}`;
-      })
-      .join('\n\n----------------------------------------\n\n');
-
-    const content = [
-      'UpToSkills AI Assistant - Chat History',
-      `Downloaded: ${new Date().toLocaleString()}`,
-      '',
-      chatText
-    ].join('\n');
-
-    const blob = new Blob([content], {
-      type: 'text/plain;charset=utf-8'
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-
-    link.href = url;
-    link.download = `UpToSkills-Chat-${new Date()
-      .toISOString()
-      .slice(0, 10)}.txt`;
-
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    URL.revokeObjectURL(url);
-  };
-
-  const cancelReveal = useCallback((messageId?: string) => {
-    if (messageId) {
-      const timer = revealTimers.current.get(messageId);
-      if (timer) window.clearTimeout(timer);
-      revealTimers.current.delete(messageId);
-    } else {
-      revealTimers.current.forEach(timer => window.clearTimeout(timer));
-      revealTimers.current.clear();
-    }
-  }, []);
-
-  const revealMessage = useCallback((messageId: string, fullText: string) => {
-    if (!progressiveRevealEnabled) {
-      setMessages(prev => prev.map(message =>
-        message.id === messageId
-          ? { ...message, revealedText: fullText, isRevealing: false }
-          : message
-      ));
-      return;
-    }
-
-    const chunkSize = fullText.length > 1200 ? 14 : 7;
-    const delay = 18;
-    let index = 0;
-
-    const step = () => {
-      index = Math.min(fullText.length, index + chunkSize);
-      const done = index >= fullText.length;
-
-      setMessages(prev => prev.map(message =>
-        message.id === messageId
-          ? {
-              ...message,
-              revealedText: fullText.slice(0, index),
-              isRevealing: !done
-            }
-          : message
-      ));
-
-      if (!done) {
-        const timer = window.setTimeout(step, delay);
-        revealTimers.current.set(messageId, timer);
-      } else {
-        revealTimers.current.delete(messageId);
-      }
-    };
-
-    step();
-  }, [progressiveRevealEnabled]);
-
   const submitQuery = async (queryText: string) => {
     const query = queryText.trim();
     if (!query || isTyping) return;
 
-    const userMsg: Message = {
+    const userMessage: Message = {
       id: String(Date.now()),
       sender: 'user',
       text: query,
@@ -408,14 +392,13 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
       })
     };
 
-    const currentHistory: ConversationMessage[] = messages.map(m => ({
-      role: m.sender,
-      content: m.text
+    const currentHistory: ConversationMessage[] = messages.map(message => ({
+      role: message.sender,
+      content: message.text
     }));
 
-    setMessages(prev => [...prev, userMsg]);
+    setMessages(previous => [...previous, userMessage]);
     setInput('');
-    shouldAutoScrollRef.current = true;
     setIsTyping(true);
 
     const controller = new AbortController();
@@ -430,9 +413,11 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
         { signal: controller.signal }
       );
 
+      if (controller.signal.aborted) return;
+
       const assistantId = String(Date.now() + 1);
 
-      const assistantMsg: Message = {
+      const assistantMessage: Message = {
         id: assistantId,
         sender: 'assistant',
         text: ragResult.answer,
@@ -446,571 +431,738 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({ initi
         })
       };
 
-      setMessages(prev => [...prev, assistantMsg]);
+      setMessages(previous => [...previous, assistantMessage]);
 
       if (progressiveRevealEnabled) {
         revealMessage(assistantId, ragResult.answer);
       }
-    } catch (err) {
-      if (controller.signal.aborted) {
-        setMessages(prev => [...prev, {
+    } catch (error) {
+      if (controller.signal.aborted) return;
+
+      try {
+        const { publicRagService } = await import('../../services/publicRagService');
+        const fallback = publicRagService.query(query, currentHistory);
+
+        setMessages(previous => [...previous, {
           id: String(Date.now() + 1),
           sender: 'assistant',
-          text: 'Generation stopped.',
+          text: fallback.answer,
+          responseMeta: fallback,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit'
+          })
+        }]);
+      } catch {
+        setMessages(previous => [...previous, {
+          id: String(Date.now() + 1),
+          sender: 'assistant',
+          text: error instanceof Error
+            ? error.message
+            : 'The UpToSkills knowledge service could not be loaded. Please try again.',
           failedPrompt: query,
           timestamp: new Date().toLocaleTimeString([], {
             hour: '2-digit',
             minute: '2-digit'
           })
         }]);
-      } else {
-        try {
-          const { publicRagService } = await import('../../services/publicRagService');
-          const fallbackResult = publicRagService.query(query, currentHistory);
-
-          setMessages(prev => [...prev, {
-            id: String(Date.now() + 1),
-            sender: 'assistant',
-            text: fallbackResult.answer,
-            responseMeta: fallbackResult,
-            timestamp: new Date().toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit'
-            })
-          }]);
-        } catch {
-          setMessages(prev => [...prev, {
-            id: String(Date.now() + 1),
-            sender: 'assistant',
-            text: err instanceof Error
-              ? err.message
-              : 'The UpToSkills knowledge service could not be loaded. Please try again.',
-            failedPrompt: query,
-            timestamp: new Date().toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit'
-            })
-          }]);
-        }
       }
     } finally {
-      abortControllerRef.current = null;
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setIsTyping(false);
     }
   };
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSend = async (event: React.FormEvent) => {
+    event.preventDefault();
     await submitQuery(input);
   };
-const panelWidth = Math.min(520, viewport.width - 16);
-  const panelHeight = Math.min(560, viewport.height - 88);
-  const panelMargin = 8;
 
-  let baseLeft = 0;
-  let baseTop = 0;
-
-  if (drag.position) {
-    baseLeft = drag.position.left;
-    baseTop = drag.position.top;
-  } else {
-    baseLeft = viewport.width - 187 - 16;
-    baseTop = viewport.height - 46 - 16;
-  }
-
-  let globalLeft = Math.min(
-    Math.max(panelMargin, baseLeft),
-    viewport.width - panelWidth - panelMargin
-  );
-
-  let globalTop = Math.min(
-    Math.max(panelMargin, baseTop),
-    viewport.height - panelHeight - panelMargin
-  );
-
-  const panelOffsetX = globalLeft - baseLeft;
-  const panelOffsetY = globalTop - baseTop;
+  const resetAppearance = () => {
+    setTheme('dark');
+    setFontFamily('Inter');
+    setFontSize(14);
+    setAccent('#2563eb');
+  };
 
   return (
-    <div ref={drag.containerRef} style={drag.style} className="fixed z-50">
+    <>
       {!isOpen && (
         <button
-          ref={launcherRef}
           type="button"
-          onPointerDown={drag.startDrag}
-          onClick={() => {
-            if (drag.consumeDrag()) return;
-            setIsOpen(true);
-          }}
-          aria-expanded={false}
-          title="Drag to move; click to open"
-          className="flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white font-bold shadow-2xl shadow-blue-900/40 hover:scale-105 active:scale-95 transition-all duration-200 border border-white/20 min-h-[44px] touch-none select-none"
-          style={{
-            userSelect: 'none',
-            WebkitUserSelect: 'none',
-            WebkitTouchCallout: 'none',
-            touchAction: 'none'
-          }}
-          aria-label="Open UpToSkills AI Assistant (drag to reposition)"
+          onClick={() => setIsOpen(true)}
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3 bg-blue-600 text-white shadow-xl hover:bg-blue-700 transition-colors"
         >
-          <Bot className="w-5 h-5 text-white" aria-hidden="true" />
-          <span className="text-sm">AI Assistant</span>
-          <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <Bot size={21} />
+          <span className="font-semibold text-sm">AI Assistant</span>
         </button>
       )}
 
       {isOpen && (
         <div
-          role="dialog"
-          aria-label="UpToSkills AI Assistant"
-          className="w-[calc(100vw-1rem)] sm:w-[650px] max-w-[min(650px,calc(100vw-1rem))] h-[min(560px,calc(100dvh-5.5rem))] rounded-2xl bg-[#1f2937] border border-gray-700 shadow-2xl flex flex-col overflow-hidden"
-          style={{ transform: `translate(${panelOffsetX}px, ${panelOffsetY}px)` }}
+          className="fixed inset-0 z-[100] flex overflow-hidden"
+          style={{
+            backgroundColor: colors.background,
+            color: colors.text,
+            fontFamily,
+            fontSize: `${fontSize}px`
+          }}
         >
-<div
-  onPointerDown={(e) => {
-    if ((e.target as HTMLElement).closest('button')) return;
-    drag.startDrag(e);
-  }}
-  className="bg-gradient-to-r from-slate-950 via-blue-900/80 to-indigo-950 p-4 sm:p-5 border-b border-blue-500/20 flex items-center justify-between gap-3 shadow-lg shadow-blue-950/20"
->
-  {/* Logo and assistant name */}
-  <div className="flex items-center gap-2.5 min-w-0">
-    <BrandLogo className="w-[96px] shrink-0 rounded" />
+          {/* SIDEBAR */}
+          <aside
+            className={`${
+              sidebarOpen ? 'flex' : 'hidden'
+            } w-[260px] shrink-0 flex-col border-r`}
+            style={{
+              backgroundColor: colors.sidebar,
+              borderColor: colors.border
+            }}
+          >
+            <div className="h-16 flex items-center justify-between px-4 border-b"
+              style={{ borderColor: colors.border }}>
+              <BrandLogo className="w-[115px]" />
+              <button
+                onClick={() => setSidebarOpen(false)}
+                title="Close sidebar"
+                className="p-2 hover:bg-gray-500/10"
+              >
+                <PanelLeftClose size={18} />
+              </button>
+            </div>
 
-    <div className="min-w-0">
-      <div className="text-sm font-bold text-white flex items-center gap-1.5 truncate">
-        <span className="truncate">UpToSkills AI</span>
-        <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-      </div>
+            <div className="p-3">
+              <button
+                onClick={handleNewChat}
+                className="w-full flex items-center gap-3 p-3 text-white font-semibold text-sm hover:opacity-90"
+                style={{ backgroundColor: accent }}
+              >
+                <Plus size={18} />
+                New Chat
+              </button>
+            </div>
 
-      <div className="text-[10px] sm:text-[11px] text-gray-300 flex items-center gap-1 truncate">
-        <Cpu className="w-3 h-3 text-blue-400 shrink-0" />
-        <span className="truncate">
-          {providerStatus.providerName} · {providerStatus.model}
-        </span>
-      </div>
-    </div>
-  </div>
+            <div className="px-4 pt-3 pb-2">
+              <p className="text-xs font-bold uppercase tracking-wider"
+                style={{ color: colors.muted }}>
+                Recent Chats
+              </p>
+            </div>
 
-  {/* Header buttons */}
-  <div className="flex items-center gap-1 shrink-0">
-
-    {/* History */}
-    <button
-      type="button"
-      onClick={() => setShowHistory(prev => !prev)}
-      title="Chat History"
-      aria-label="Chat History"
-      className={`w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 transition-colors ${
-        showHistory
-          ? 'text-blue-500'
-          : 'text-slate-800 dark:text-white hover:text-blue-500'
-      }`}
-    >
-      <History className="w-4 h-4" />
-    </button>
-
-    {/* Download */}
-    <button
-      type="button"
-      onClick={handleDownloadChat}
-      title="Download Chat"
-      aria-label="Download Chat"
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
-    >
-      <Download className="w-4 h-4" />
-    </button>
-
-    {/* New Chat */}
-    <button
-      type="button"
-      onClick={() => {
-        handleStop();
-        activeChatIdRef.current = null;
-        setMessages([messages[0]]);
-        setInput('');
-        setShowHistory(false);
-      }}
-      title="New Chat"
-      aria-label="New Chat"
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
-    >
-      <Plus className="w-4 h-4" />
-    </button>
-
-    {/* Center */}
-    <button
-      type="button"
-      onClick={drag.moveToCenter}
-      title="Move assistant to center"
-      aria-label="Move assistant to center"
-      className="h-9 px-2 rounded-lg bg-transparent border-0 text-xs font-medium text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
-    >
-      Center
-    </button>
-
-    {/* Corner */}
-    <button
-      type="button"
-      onClick={drag.moveToCorner}
-      title="Move assistant to corner"
-      aria-label="Move assistant to corner"
-      className="h-9 px-2 rounded-lg bg-transparent border-0 text-xs font-medium text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
-    >
-      Corner
-    </button>
-
-    {/* Close */}
-    <button
-      type="button"
-      onClick={() => setIsOpen(false)}
-      title="Close AI Assistant"
-      aria-label="Close AI Assistant"
-      className="w-9 h-9 flex items-center justify-center rounded-lg bg-transparent border-0 text-slate-800 dark:text-white hover:text-blue-500 active:text-blue-500 transition-colors"
-    >
-      <X className="w-5 h-5" />
-    </button>
-
-  </div>
-</div>
-          {showHistory ? (
-            <div className="flex-1 overflow-y-auto p-4 bg-[#111827]/80">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-white font-bold">Chat History</h3>
-                <button
-                  type="button"
-                  onClick={() => setShowHistory(false)}
-                  className="text-blue-400 text-sm hover:text-blue-300"
-                >
-                  Back to chat
-                </button>
-              </div>
-
+            <div className="flex-1 overflow-y-auto px-2">
               {chatHistory.length === 0 ? (
-                <p className="text-gray-400 text-sm">
-                  No saved conversations yet.
+                <p className="text-xs px-3 py-4" style={{ color: colors.muted }}>
+                  No recent conversations yet.
                 </p>
               ) : (
                 chatHistory.map(chat => (
-                  <button
+                  <div
                     key={chat.id}
-                    type="button"
-                    onClick={() => openChatFromHistory(chat)}
-                    className="w-full text-left p-3 mb-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-white"
+                    className="group flex items-center gap-1 mb-1"
                   >
-                    <div className="flex items-center gap-2">
-                      <MessageSquare className="w-4 h-4 text-blue-400" />
-                      <span className="text-sm font-medium">{chat.title}</span>
-                    </div>
-                    <p className="text-xs text-gray-400 mt-1">
-                      {new Date(chat.updatedAt).toLocaleString()}
-                    </p>
-                  </button>
+                    <button
+                      onClick={() => openChatFromHistory(chat)}
+                      className="flex-1 min-w-0 flex items-center gap-2 p-3 text-left text-sm hover:bg-gray-500/10"
+                    >
+                      <MessageSquare size={15} className="shrink-0"
+                        style={{ color: accent }} />
+                      <span className="truncate">{chat.title}</span>
+                    </button>
+
+                    <button
+                      onClick={() => handleDeleteChat(chat.id)}
+                      title="Delete conversation"
+                      className="p-2 opacity-0 group-hover:opacity-100 hover:text-red-500"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
                 ))
               )}
             </div>
-          ) : (
-            <div
-              ref={conversationRef}
-              role="log"
-              aria-live="polite"
-              aria-label="AI conversation messages"
-              className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-[#111827]/80 overscroll-contain"
+
+            <div className="p-3 border-t" style={{ borderColor: colors.border }}>
+              <button
+                onClick={() => {
+                  setShowSettings(true);
+                  setShowHistory(false);
+                }}
+                className="w-full flex items-center gap-3 p-3 text-sm font-medium hover:bg-gray-500/10"
+                style={{
+                  color: showSettings ? accent : colors.text
+                }}
+              >
+                <Settings size={18} />
+                Settings
+              </button>
+
+              <button
+                onClick={() => setIsOpen(false)}
+                className="w-full flex items-center gap-3 p-3 text-sm hover:bg-gray-500/10"
+                style={{ color: colors.muted }}
+              >
+                <X size={18} />
+                Close Assistant
+              </button>
+            </div>
+          </aside>
+
+          {/* MAIN AREA */}
+          <main className="flex-1 min-w-0 flex flex-col">
+            {/* HEADER */}
+            <header
+              className="h-16 shrink-0 flex items-center justify-between px-4 sm:px-6 border-b"
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.border
+              }}
             >
-              {messages.map(msg => (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col ${
-                    msg.sender === 'user' ? 'items-end' : 'items-start'
-                  } ai-message-in`}
-                >
-                  <div
-                    className={`max-w-[90%] rounded-2xl px-4 sm:px-5 py-3 text-xs sm:text-sm leading-relaxed transition-all duration-200 ${
-                      msg.sender === 'user'
-                        ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-br-sm shadow-lg shadow-blue-950/20'
-                        : 'bg-gradient-to-br from-[#243247] to-[#1e293b] text-white border border-slate-600/50 rounded-bl-sm shadow-lg shadow-black/10'
-                    }`}
+              <div className="flex items-center gap-3 min-w-0">
+                {!sidebarOpen && (
+                  <button
+                    onClick={() => setSidebarOpen(true)}
+                    className="p-2 hover:bg-gray-500/10"
+                    title="Open sidebar"
                   >
-                    <SafeMarkdownRenderer content={msg.revealedText ?? msg.text} />
+                    <Menu size={20} />
+                  </button>
+                )}
 
-                    {msg.sender === 'assistant' && msg.id !== 'welcome' && (
-                      <div className="mt-2 pt-1.5 border-t border-gray-700/50 flex flex-wrap items-center justify-between gap-2 text-[10px] text-gray-400">
-                        <div className="flex items-center gap-2">
-                          {msg.responseMeta?.model && (
-                            <span>
-                              {msg.responseMeta.provider?.name || 'Local'} · {msg.responseMeta.model}
-                            </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 font-bold">
+                    <Bot size={20} style={{ color: accent }} />
+                    <span>UpToSkills AI Assistant</span>
+                    <ShieldCheck size={16} className="text-emerald-500" />
+                  </div>
+
+                  <div className="text-[11px] truncate"
+                    style={{ color: colors.muted }}>
+                    <Cpu size={11} className="inline mr-1" />
+                    {providerStatus.providerName} · {providerStatus.model}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={handleDownloadChat}
+                  title="Download conversation"
+                  className="p-2 hover:bg-gray-500/10"
+                >
+                  <Download size={18} />
+                </button>
+
+                <button
+                  onClick={() => {
+                    setShowHistory(true);
+                    setShowSettings(false);
+                  }}
+                  title="Chat history"
+                  className="p-2 hover:bg-gray-500/10"
+                >
+                  <History size={18} />
+                </button>
+
+                <button
+                  onClick={() => setIsOpen(false)}
+                  title="Close assistant"
+                  className="p-2 hover:bg-gray-500/10"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+            </header>
+
+            {/* SETTINGS */}
+            {showSettings ? (
+              <section className="flex-1 overflow-y-auto p-5 sm:p-8"
+                style={{ backgroundColor: colors.background }}>
+                <div className="max-w-2xl mx-auto">
+                  <div className="flex items-center gap-3 mb-2">
+                    <Settings size={25} style={{ color: accent }} />
+                    <h2 className="text-2xl font-bold">Settings</h2>
+                  </div>
+
+                  <p className="text-sm mb-8" style={{ color: colors.muted }}>
+                    Customize the appearance of your AI Assistant.
+                  </p>
+
+                  {/* THEME */}
+                  <div className="border p-5 mb-5"
+                    style={{ borderColor: colors.border }}>
+                    <h3 className="font-bold mb-1">Appearance</h3>
+                    <p className="text-xs mb-4" style={{ color: colors.muted }}>
+                      Choose your preferred theme.
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        onClick={() => setTheme('light')}
+                        className="border p-4 flex flex-col items-center gap-2"
+                        style={{
+                          borderColor: theme === 'light' ? accent : colors.border,
+                          backgroundColor: isLight ? '#f9fafb' : '#ffffff',
+                          color: '#111827'
+                        }}
+                      >
+                        <Sun size={23} />
+                        <span className="text-sm font-semibold">Light Mode</span>
+                        {theme === 'light' && (
+                          <Check size={16} style={{ color: accent }} />
+                        )}
+                      </button>
+
+                      <button
+                        onClick={() => setTheme('dark')}
+                        className="border p-4 flex flex-col items-center gap-2"
+                        style={{
+                          borderColor: theme === 'dark' ? accent : '#4b5563',
+                          backgroundColor: '#111827',
+                          color: '#ffffff'
+                        }}
+                      >
+                        <Moon size={23} />
+                        <span className="text-sm font-semibold">Dark Mode</span>
+                        {theme === 'dark' && (
+                          <Check size={16} style={{ color: '#60a5fa' }} />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* FONT FAMILY */}
+                  <div className="border p-5 mb-5"
+                    style={{ borderColor: colors.border }}>
+                    <h3 className="font-bold mb-3">Font Family</h3>
+                    <select
+                      value={fontFamily}
+                      onChange={event => setFontFamily(event.target.value)}
+                      className="w-full border p-3 outline-none"
+                      style={{
+                        backgroundColor: colors.input,
+                        color: colors.text,
+                        borderColor: colors.border
+                      }}
+                    >
+                      <option value="Inter">Inter</option>
+                      <option value="Arial">Arial</option>
+                      <option value="Georgia">Georgia</option>
+                      <option value="Verdana">Verdana</option>
+                      <option value="monospace">Monospace</option>
+                    </select>
+                  </div>
+
+                  {/* FONT SIZE */}
+                  <div className="border p-5 mb-5"
+                    style={{ borderColor: colors.border }}>
+                    <div className="flex justify-between mb-3">
+                      <h3 className="font-bold">Font Size</h3>
+                      <span className="text-sm" style={{ color: accent }}>
+                        {fontSize}px
+                      </span>
+                    </div>
+
+                    <input
+                      type="range"
+                      min="12"
+                      max="20"
+                      step="1"
+                      value={fontSize}
+                      onChange={event => setFontSize(Number(event.target.value))}
+                      className="w-full"
+                      style={{ accentColor: accent }}
+                    />
+
+                    <div className="flex justify-between text-xs mt-2"
+                      style={{ color: colors.muted }}>
+                      <span>Small</span>
+                      <span>Large</span>
+                    </div>
+                  </div>
+
+                  {/* ACCENT COLOUR */}
+                  <div className="border p-5 mb-5"
+                    style={{ borderColor: colors.border }}>
+                    <h3 className="font-bold mb-1">Accent Colour</h3>
+                    <p className="text-xs mb-4" style={{ color: colors.muted }}>
+                      Choose your preferred highlight colour.
+                    </p>
+
+                    <div className="flex flex-wrap gap-3">
+                      {ACCENTS.map(item => (
+                        <button
+                          key={item.name}
+                          onClick={() => setAccent(item.value)}
+                          title={item.name}
+                          aria-label={`${item.name} accent colour`}
+                          className="w-9 h-9 border-2 flex items-center justify-center"
+                          style={{
+                            backgroundColor: item.value,
+                            borderColor: accent === item.value ? colors.text : 'transparent'
+                          }}
+                        >
+                          {accent === item.value && (
+                            <Check size={17} className="text-white" />
                           )}
-                          {msg.responseMeta?.usage?.totalTokens && (
-                            <span>· {msg.responseMeta.usage.totalTokens} tokens</span>
-                          )}
-                        </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
-                        <div className="flex items-center gap-2">
-                          {msg.failedPrompt && (
-                            <button
-                              type="button"
-                              onClick={() => void submitQuery(msg.failedPrompt!)}
-                              className="inline-flex items-center gap-1 text-orange-300 hover:text-orange-200"
-                            >
-                              <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                              <span>Retry</span>
-                            </button>
-                          )}
+                  <button
+                    onClick={resetAppearance}
+                    className="flex items-center gap-2 px-5 py-3 border text-sm font-semibold hover:bg-gray-500/10"
+                    style={{ borderColor: colors.border }}
+                  >
+                    <RotateCcw size={16} />
+                    Reset to Default Settings
+                  </button>
+                </div>
+              </section>
+            ) : showHistory ? (
+              <section className="flex-1 overflow-y-auto p-6"
+                style={{ backgroundColor: colors.background }}>
+                <h2 className="text-xl font-bold mb-5">Chat History</h2>
 
-                          {msg.isRevealing && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                cancelReveal(msg.id);
-                                setMessages(prev => prev.map(message =>
-                                  message.id === msg.id
-                                    ? {
-                                        ...message,
-                                        revealedText: message.fullText ?? message.text,
-                                        isRevealing: false
-                                      }
-                                    : message
-                                ));
-                              }}
-                              aria-label="Show full response"
-                              className="inline-flex items-center gap-1 text-blue-300 hover:text-blue-200"
-                            >
-                              <span>Skip</span>
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => handleCopyMessage(msg.id, msg.text)}
-                            aria-label="Copy response text"
-                            className="inline-flex items-center gap-1 text-gray-300 hover:text-white"
-                          >
-                            {copiedId === msg.id
-                              ? <Check className="w-3 h-3 text-emerald-400" />
-                              : <Copy className="w-3 h-3" />}
-                            <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setFeedback(prev => ({
-                              ...prev,
-                              [msg.id]: 'up'
-                            }))}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border ${
-                              feedback[msg.id] === 'up'
-                                ? 'text-green-400 border-green-500'
-                                : 'text-gray-300 border-gray-600 hover:text-green-400'
-                            }`}
-                          >
-                            <ThumbsUp className="w-4 h-4" />
-                            <span>Like</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setFeedback(prev => ({
-                              ...prev,
-                              [msg.id]: 'down'
-                            }))}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border ${
-                              feedback[msg.id] === 'down'
-                                ? 'text-red-400 border-red-500'
-                                : 'text-gray-300 border-gray-600 hover:text-red-400'
-                            }`}
-                          >
-                            <ThumbsDown className="w-4 h-4" />
-                            <span>Dislike</span>
-                          </button>
-                        </div>
+                {chatHistory.length === 0 ? (
+                  <p style={{ color: colors.muted }}>No saved conversations yet.</p>
+                ) : (
+                  chatHistory.map(chat => (
+                    <button
+                      key={chat.id}
+                      onClick={() => openChatFromHistory(chat)}
+                      className="w-full text-left border p-4 mb-2 hover:bg-gray-500/10"
+                      style={{ borderColor: colors.border }}
+                    >
+                      <div className="flex items-center gap-2 font-semibold">
+                        <MessageSquare size={16} style={{ color: accent }} />
+                        {chat.title}
                       </div>
-                    )}
+                      <p className="text-xs mt-2" style={{ color: colors.muted }}>
+                        {new Date(chat.updatedAt).toLocaleString()}
+                      </p>
+                    </button>
+                  ))
+                )}
 
-                    {msg.responseMeta && msg.responseMeta.citations.length > 0 && (
-                      <div className="mt-2.5 pt-2 border-t border-gray-700/80 space-y-1.5">
-                        <div className="text-[10px] font-bold text-emerald-400 flex items-center gap-1 uppercase tracking-wider">
-                          <BookOpen className="w-3 h-3" aria-hidden="true" />
-                          <span>Sources:</span>
-                        </div>
+                <button
+                  onClick={() => setShowHistory(false)}
+                  className="mt-4 px-4 py-2 text-sm font-semibold"
+                  style={{ backgroundColor: accent, color: '#ffffff' }}
+                >
+                  Back to Chat
+                </button>
+              </section>
+            ) : (
+              <>
+                {/* MESSAGES */}
+                <div
+                  ref={conversationRef}
+                  className="flex-1 overflow-y-auto px-4 sm:px-8 py-6"
+                  style={{ backgroundColor: colors.background }}
+                  role="log"
+                  aria-live="polite"
+                >
+                  <div className="max-w-4xl mx-auto space-y-6">
+                    {messages.map(message => (
+                      <div
+                        key={message.id}
+                        className={`flex flex-col ${
+                          message.sender === 'user' ? 'items-end' : 'items-start'
+                        }`}
+                      >
+                        <div
+                          className="max-w-[90%] sm:max-w-[82%] border px-4 sm:px-5 py-4"
+                          style={{
+                            backgroundColor: message.sender === 'user'
+                              ? accent
+                              : colors.message,
+                            color: message.sender === 'user'
+                              ? '#ffffff'
+                              : colors.text,
+                            borderColor: message.sender === 'user'
+                              ? accent
+                              : colors.border
+                          }}
+                        >
+                          <SafeMarkdownRenderer
+                            content={message.revealedText ?? message.text}
+                          />
 
-                        {msg.responseMeta.citations.map((c, i) => {
-                          const safeHref = sanitizeHttpUrl(c.sourceUrl);
-
-                          return (
+                          {message.sender === 'assistant' && message.id !== 'welcome' && (
                             <div
-                              key={i}
-                              className="text-[11px] text-gray-300 bg-gray-900/80 p-2 rounded-lg border border-gray-800 space-y-0.5"
+                              className="mt-4 pt-3 border-t flex flex-wrap items-center justify-between gap-3 text-xs"
+                              style={{
+                                borderColor: colors.border,
+                                color: colors.muted
+                              }}
                             >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-semibold text-gray-100 truncate">
-                                  {c.title}{c.section ? ` · ${c.section}` : ''}
-                                </span>
-
-                                {safeHref && (
-                                  <a
-                                    href={safeHref}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-blue-400 hover:underline flex items-center gap-0.5 shrink-0"
-                                  >
-                                    <span>Verify</span>
-                                    <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
-                                  </a>
+                              <div className="flex items-center gap-2">
+                                {message.responseMeta?.model && (
+                                  <span>
+                                    {message.responseMeta.provider?.name || 'Local'}
+                                    {' · '}
+                                    {message.responseMeta.model}
+                                  </span>
                                 )}
                               </div>
 
-                              <p className="text-[10px] text-gray-400 line-clamp-2">
-                                {c.excerpt}
-                              </p>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
+                              <div className="flex items-center gap-2">
+                                {message.failedPrompt && (
+                                  <button
+                                    onClick={() => void submitQuery(message.failedPrompt!)}
+                                    className="flex items-center gap-1 text-orange-500"
+                                  >
+                                    <RefreshCw size={13} /> Retry
+                                  </button>
+                                )}
 
-                    {msg.responseMeta?.blocked && (
-                      <div className="mt-1.5 text-[11px] text-red-400 flex items-center gap-1 font-semibold">
-                        <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Security Policy Enforced</span>
+                                {message.isRevealing && (
+                                  <button
+                                    onClick={() => {
+                                      cancelReveal(message.id);
+                                      setMessages(previous => previous.map(item =>
+                                        item.id === message.id
+                                          ? {
+                                              ...item,
+                                              revealedText: item.fullText ?? item.text,
+                                              isRevealing: false
+                                            }
+                                          : item
+                                      ));
+                                    }}
+                                    className="text-blue-500"
+                                  >
+                                    Skip
+                                  </button>
+                                )}
+
+                                <button
+                                  onClick={() => handleCopyMessage(message.id, message.text)}
+                                  className="flex items-center gap-1 hover:opacity-70"
+                                >
+                                  {copiedId === message.id
+                                    ? <Check size={14} />
+                                    : <Copy size={14} />}
+                                  {copiedId === message.id ? 'Copied' : 'Copy'}
+                                </button>
+
+                                <button
+                                  onClick={() => setFeedback(previous => ({
+                                    ...previous,
+                                    [message.id]: 'up'
+                                  }))}
+                                  className="p-1 hover:opacity-70"
+                                  style={{
+                                    color: feedback[message.id] === 'up'
+                                      ? '#16a34a'
+                                      : colors.muted
+                                  }}
+                                  title="Helpful"
+                                >
+                                  <ThumbsUp size={15} />
+                                </button>
+
+                                <button
+                                  onClick={() => setFeedback(previous => ({
+                                    ...previous,
+                                    [message.id]: 'down'
+                                  }))}
+                                  className="p-1 hover:opacity-70"
+                                  style={{
+                                    color: feedback[message.id] === 'down'
+                                      ? '#dc2626'
+                                      : colors.muted
+                                  }}
+                                  title="Not helpful"
+                                >
+                                  <ThumbsDown size={15} />
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {message.responseMeta?.citations?.length ? (
+                            <div className="mt-4 pt-3 border-t space-y-2"
+                              style={{ borderColor: colors.border }}>
+                              <div className="text-xs font-bold text-emerald-500 flex items-center gap-2">
+                                <BookOpen size={14} />
+                                SOURCES
+                              </div>
+
+                              {message.responseMeta.citations.map((citation, index) => {
+                                const safeHref = sanitizeHttpUrl(citation.sourceUrl);
+
+                                return (
+                                  <div
+                                    key={index}
+                                    className="p-3 border text-xs"
+                                    style={{
+                                      borderColor: colors.border,
+                                      backgroundColor: colors.background
+                                    }}
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="font-semibold">
+                                        {citation.title}
+                                        {citation.section ? ` · ${citation.section}` : ''}
+                                      </span>
+
+                                      {safeHref && (
+                                        <a
+                                          href={safeHref}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="flex items-center gap-1 text-blue-500 shrink-0"
+                                        >
+                                          Verify <ExternalLink size={12} />
+                                        </a>
+                                      )}
+                                    </div>
+
+                                    <p className="mt-2 text-xs"
+                                      style={{ color: colors.muted }}>
+                                      {citation.excerpt}
+                                    </p>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : null}
+
+                          {message.responseMeta?.blocked && (
+                            <div className="mt-3 flex items-center gap-2 text-red-500 text-xs font-semibold">
+                              <AlertCircle size={14} />
+                              Security Policy Enforced
+                            </div>
+                          )}
+                        </div>
+
+                        <span className="text-[11px] mt-2"
+                          style={{ color: colors.muted }}>
+                          {message.timestamp}
+                        </span>
+                      </div>
+                    ))}
+
+                    {isTyping && (
+                      <div
+                        className="border p-4 text-sm"
+                        style={{
+                          backgroundColor: colors.message,
+                          borderColor: colors.border,
+                          color: colors.muted
+                        }}
+                      >
+                        <span className="animate-pulse">UpToSkills AI is thinking...</span>
                       </div>
                     )}
                   </div>
-
-                  <span className="text-[10px] text-gray-400 mt-1 px-1">
-                    {msg.timestamp}
-                  </span>
                 </div>
-              ))}
 
-              {isTyping && (
+                {/* SUGGESTED PROMPTS */}
                 <div
-                  role="status"
-                  aria-live="polite"
-                  aria-label="Assistant is thinking"
-                  className="flex items-center gap-3 text-xs text-gray-200 bg-gray-800/80 p-3 rounded-xl w-56 border border-gray-700/80"
+                  className="px-4 sm:px-8 py-3 border-t"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border
+                  }}
                 >
-                  <span className="flex items-center gap-1" aria-hidden="true">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-400 ai-thinking-dot"></span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 ai-thinking-dot"></span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-purple-400 ai-thinking-dot"></span>
-                  </span>
-                  <span className="ai-status-shimmer rounded">Thinking…</span>
+                  <div className="max-w-4xl mx-auto flex flex-wrap gap-2">
+                    {[
+                      'What is UpToSkills?',
+                      'How can I find internship opportunities?',
+                      'What learning resources are available?',
+                      'How do I access my dashboard?'
+                    ].map(prompt => (
+                      <button
+                        key={prompt}
+                        onClick={() => {
+                          setInput(prompt);
+                          inputRef.current?.focus();
+                        }}
+                        className="px-3 py-2 border text-xs hover:opacity-75"
+                        style={{
+                          borderColor: colors.border,
+                          color: colors.text
+                        }}
+                      >
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              )}
 
-              <div ref={messagesEndRef} />
-            </div>
-          )}
+                {/* INPUT */}
+                <form
+                  onSubmit={handleSend}
+                  className="px-4 sm:px-8 py-4 border-t"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border
+                  }}
+                >
+                  <div className="max-w-4xl mx-auto flex items-center gap-2">
+                    <input
+                      ref={inputRef}
+                      type="text"
+                      value={input}
+                      maxLength={4000}
+                      onChange={event => setInput(event.target.value)}
+                      disabled={isTyping}
+                      placeholder="Ask anything about Python, AI, internships, resumes..."
+                      className="flex-1 min-w-0 border px-4 py-3 outline-none"
+                      style={{
+                        backgroundColor: colors.input,
+                        borderColor: colors.border,
+                        color: colors.text
+                      }}
+                    />
 
-          <div className="px-3 py-2 bg-gray-900/90 border-t border-gray-800 flex flex-wrap items-center gap-1.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() => {
-                setInput('What is UpToSkills?');
-                inputRef.current?.focus();
-              }}
-              className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
-            >
-              What is UpToSkills?
-            </button>
+                    <button
+                      type="button"
+                      onClick={toggleVoiceInput}
+                      disabled={isTyping}
+                      title={isListening ? 'Stop voice input' : 'Start voice input'}
+                      className="p-3 border"
+                      style={{
+                        borderColor: colors.border,
+                        backgroundColor: isListening ? '#dc2626' : colors.message,
+                        color: isListening ? '#ffffff' : colors.text
+                      }}
+                    >
+                      {isListening ? <MicOff size={19} /> : <Mic size={19} />}
+                    </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setInput('How can I find internship opportunities?');
-                inputRef.current?.focus();
-              }}
-              className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
-            >
-              Internships
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setInput('What learning resources are available?');
-                inputRef.current?.focus();
-              }}
-              className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
-            >
-              Learning Resources
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setInput('How do I access my dashboard?');
-                inputRef.current?.focus();
-              }}
-              className="px-3.5 py-2 rounded-full bg-gradient-to-r from-blue-900/70 to-indigo-900/70 text-blue-100 hover:from-blue-700 hover:to-indigo-700 hover:text-white border border-blue-500/30 hover:border-blue-400/60 whitespace-nowrap transition-all duration-200 hover:shadow-md hover:shadow-blue-900/30 hover:-translate-y-0.5"
-            >
-              Dashboard
-            </button>
-          </div>
-
-          <form
-            onSubmit={handleSend}
-            className="p-3 bg-[#1f2937] border-t border-gray-700 flex items-center gap-2"
-          >
-            <label htmlFor="public-ai-input" className="sr-only">
-              Ask the UpToSkills AI Assistant
-            </label>
-
-            <input
-              id="public-ai-input"
-              ref={inputRef}
-              type="text"
-              maxLength={4000}
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              disabled={isTyping}
-              placeholder="Ask anything (Python, AI, internships, resumes)..."
-              className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 disabled:opacity-50"
-            />
-
-            <button
-              type="button"
-              onClick={toggleVoiceInput}
-              disabled={isTyping}
-              title={isListening ? 'Stop voice input' : 'Start voice input'}
-              aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
-              aria-pressed={isListening}
-              className={`p-2 sm:p-2.5 rounded-xl text-white transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center ${
-                isListening
-                  ? 'bg-red-600 hover:bg-red-500 animate-pulse'
-                  : 'bg-gray-700 hover:bg-gray-600'
-              }`}
-            >
-              {isListening ? (
-                <MicOff className="w-4 h-4" />
-              ) : (
-                <Mic className="w-4 h-4" />
-              )}
-            </button>
-
-            {isTyping ? (
-              <button
-                type="button"
-                onClick={handleStop}
-                className="p-2 sm:p-2.5 rounded-xl bg-red-600 text-white hover:bg-red-500 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
-                aria-label="Stop response generation"
-              >
-                <Square className="w-4 h-4" />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!input.trim()}
-                className="p-2 sm:p-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
-                aria-label="Send query"
-              >
-                <Send className="w-4 h-4" />
-              </button>
+                    {isTyping ? (
+                      <button
+                        type="button"
+                        onClick={handleStop}
+                        className="p-3 text-white"
+                        style={{ backgroundColor: '#dc2626' }}
+                        title="Stop generating"
+                      >
+                        <Square size={19} />
+                      </button>
+                    ) : (
+                      <button
+                        type="submit"
+                        disabled={!input.trim()}
+                        className="p-3 text-white disabled:opacity-40"
+                        style={{ backgroundColor: accent }}
+                        title="Send message"
+                      >
+                        <Send size={19} />
+                      </button>
+                    )}
+                  </div>
+                </form>
+              </>
             )}
-          </form>
+          </main>
         </div>
       )}
-    </div>
+    </>
   );
 };
