@@ -1198,7 +1198,7 @@ export const PublicAIAssistant: React.FC<{
 
                               {/* SOURCES */}
                               {message.sender === 'assistant' &&
-                                message.responseMeta?.sources &&
+                               (message.responseMeta as any)?.sources &&
                                 message.responseMeta.sources.length > 0 && (
                                   <div
                                     className="mt-3 border p-3"
