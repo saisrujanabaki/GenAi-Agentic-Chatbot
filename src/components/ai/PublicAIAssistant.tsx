@@ -4,7 +4,7 @@ import {
   Bot, X, Send, BookOpen, AlertCircle, ShieldCheck, ExternalLink,
   Cpu, Copy, Check, Square, RefreshCw, History, MessageSquare,
   Plus, Download, ThumbsUp, ThumbsDown, Mic, MicOff,
-  Settings, Sun, Moon, RotateCcw
+  Settings, Sun, Moon, RotateCcw, Maximize2, Minimize2
 } from 'lucide-react';
 import { aiProvider } from '../../services/aiProvider';
 import { useDraggableAssistant } from '../../hooks/useDraggableAssistant';
@@ -37,6 +37,7 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
   initiallyOpen = false
 }) => {
   const [isOpen, setIsOpen] = useState(initiallyOpen);
+  const [isExpanded, setIsExpanded] = useState(false);
   const [input, setInput] = useState('');
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
@@ -269,6 +270,8 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
           setShowSettings(false);
         } else if (showHistory) {
           setShowHistory(false);
+        } else if (isExpanded) {
+          setIsExpanded(false);
         } else {
           setIsOpen(false);
           launcherRef.current?.focus();
@@ -282,7 +285,7 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
       active = false;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isOpen, showSettings, showHistory]);
+  }, [isOpen, showSettings, showHistory, isExpanded]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -564,7 +567,22 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
   const settingsBorder = dark ? '#374151' : '#e5e7eb';
 
   return (
-    <div ref={drag.containerRef} style={drag.style} className="fixed z-50">
+    <div
+      ref={drag.containerRef}
+      style={
+        isExpanded
+          ? {
+              position: 'fixed',
+              inset: 0,
+              left: 0,
+              top: 0,
+              transform: 'none',
+              zIndex: 100
+            }
+          : drag.style
+      }
+      className={`fixed ${isExpanded ? 'inset-0 z-[100]' : 'z-50'}`}
+    >
       {!isOpen && (
         <button
           ref={launcherRef}
@@ -595,14 +613,23 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
         <div
           role="dialog"
           aria-label="UpToSkills AI Assistant"
-          className="w-[calc(100vw-1rem)] sm:w-[650px] max-w-[min(650px,calc(100vw-1rem))] h-[min(560px,calc(100dvh-5.5rem))] bg-[#1f2937] border border-gray-700 shadow-2xl flex flex-col overflow-hidden"
-          style={{ transform: `translate(${panelOffsetX}px, ${panelOffsetY}px)` }}
+          aria-modal={isExpanded}
+          className={`${
+            isExpanded
+              ? 'w-screen h-[100dvh] max-w-none'
+              : 'w-[calc(100vw-1rem)] sm:w-[650px] max-w-[min(650px,calc(100vw-1rem))] h-[min(560px,calc(100dvh-5.5rem))]'
+          } bg-[#1f2937] border border-gray-700 shadow-2xl flex flex-col overflow-hidden`}
+          style={
+            isExpanded
+              ? { transform: 'none' }
+              : { transform: `translate(${panelOffsetX}px, ${panelOffsetY}px)` }
+          }
         >
           {/* Header */}
           <div
             onPointerDown={event => {
               if ((event.target as HTMLElement).closest('button')) return;
-              drag.startDrag(event);
+              if (!isExpanded) drag.startDrag(event);
             }}
             className="bg-gradient-to-r from-slate-950 via-blue-900/80 to-indigo-950 p-4 sm:p-5 border-b border-blue-500/20 flex items-center justify-between gap-3 shadow-lg"
           >
@@ -682,12 +709,29 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
                 <Settings className="w-4 h-4" />
               </button>
 
+              {/* Full screen / Restore button */}
+              <button
+                type="button"
+                onClick={() => setIsExpanded(prev => !prev)}
+                title={isExpanded ? 'Restore floating chatbot' : 'Expand to full screen'}
+                aria-label={isExpanded ? 'Restore floating chatbot' : 'Expand to full screen'}
+                aria-pressed={isExpanded}
+                className="w-9 h-9 flex items-center justify-center bg-transparent border-0 text-white hover:text-blue-400"
+              >
+                {isExpanded ? (
+                  <Minimize2 className="w-4 h-4" />
+                ) : (
+                  <Maximize2 className="w-4 h-4" />
+                )}
+              </button>
+
               <button
                 type="button"
                 onClick={drag.moveToCenter}
+                disabled={isExpanded}
                 title="Move assistant to center"
                 aria-label="Move assistant to center"
-                className="h-9 px-2 bg-transparent border-0 text-xs font-medium text-white hover:text-blue-400"
+                className="h-9 px-2 bg-transparent border-0 text-xs font-medium text-white hover:text-blue-400 disabled:opacity-40"
               >
                 Center
               </button>
@@ -695,16 +739,20 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
               <button
                 type="button"
                 onClick={drag.moveToCorner}
+                disabled={isExpanded}
                 title="Move assistant to corner"
                 aria-label="Move assistant to corner"
-                className="h-9 px-2 bg-transparent border-0 text-xs font-medium text-white hover:text-blue-400"
+                className="h-9 px-2 bg-transparent border-0 text-xs font-medium text-white hover:text-blue-400 disabled:opacity-40"
               >
                 Corner
               </button>
 
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                onClick={() => {
+                  setIsExpanded(false);
+                  setIsOpen(false);
+                }}
                 title="Close AI Assistant"
                 aria-label="Close AI Assistant"
                 className="w-9 h-9 flex items-center justify-center bg-transparent border-0 text-white hover:text-blue-400"
@@ -725,7 +773,6 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
                 fontSize: `${aiFontSize}px`
               }}
             >
-              {/* Desktop sidebar and mobile navigation */}
               <aside
                 className="shrink-0 sm:w-48 border-b sm:border-b-0 sm:border-r"
                 style={{
@@ -733,8 +780,10 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
                   borderColor: settingsBorder
                 }}
               >
-                <div className="hidden sm:block p-4 font-bold text-sm border-b"
-                  style={{ borderColor: settingsBorder }}>
+                <div
+                  className="hidden sm:block p-4 font-bold text-sm border-b"
+                  style={{ borderColor: settingsBorder }}
+                >
                   Settings
                 </div>
 
@@ -787,7 +836,6 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
                 </div>
               </aside>
 
-              {/* Settings content */}
               <main className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
                 <div className="flex items-center justify-between gap-3 mb-6">
                   <h2 className="text-lg font-bold">{settingsTab}</h2>
@@ -909,8 +957,10 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
                   </div>
                 )}
 
-                <div className="sm:hidden mt-8 border-t pt-4"
-                  style={{ borderColor: settingsBorder }}>
+                <div
+                  className="sm:hidden mt-8 border-t pt-4"
+                  style={{ borderColor: settingsBorder }}
+                >
                   <button
                     type="button"
                     onClick={resetSettings}
@@ -1146,7 +1196,7 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
             </div>
           )}
 
-          {/* Quick prompts - hidden while settings/history is open */}
+          {/* Quick prompts */}
           {!showSettings && !showHistory && (
             <div className="px-3 py-2 bg-gray-900/90 border-t border-gray-800 flex flex-wrap items-center gap-1.5 text-[11px]">
               {[
@@ -1170,7 +1220,7 @@ export const PublicAIAssistant: React.FC<{ initiallyOpen?: boolean }> = ({
             </div>
           )}
 
-          {/* Input area - hidden while settings/history is open */}
+          {/* Input area */}
           {!showSettings && !showHistory && (
             <form
               onSubmit={handleSend}
